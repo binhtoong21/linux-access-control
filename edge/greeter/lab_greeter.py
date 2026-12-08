@@ -27,6 +27,7 @@ from greeter_view import GreeterView  # noqa: E402
 PUSH_SOCK = "/run/nfc/greeter-push.sock"
 STARTUP_HANDSHAKE = 1.2  # seconds before greeter_ready (ADR-005 §4, S6/S7)
 REFRESH_MS = 250
+WELCOME_MS = 1500  # the screen goes black once the session starts: leave time to read the welcome (D-034, D-036)
 
 
 class LabGreeter:
@@ -35,6 +36,7 @@ class LabGreeter:
         self.view = GreeterView(self.on_password, self.on_form_closed)
         self.mode = None  # authentication in progress: None | "card" | "password"
         self.password = ""
+        self.start_id = None  # delayed session start of a card login
 
         self.greeter = LightDM.Greeter()
         self.greeter.connect("show-prompt", self.on_prompt)
@@ -108,6 +110,9 @@ class LabGreeter:
 
     # ---------------------------------------------------------------- LightDM
     def _authenticate(self, mode, user, password=""):
+        if self.start_id is not None:  # a newer login replaces one still showing its welcome
+            GLib.source_remove(self.start_id)
+            self.start_id = None
         self.mode, self.password = mode, password
         if not isinstance(user, str) or not user:  # "" would make LightDM prompt for a name
             self._failed()
@@ -135,14 +140,21 @@ class LabGreeter:
             return
         if not greeter.get_is_authenticated():
             self._failed()
-            return
+        elif self.mode == "card":
+            self.start_id = GLib.timeout_add(WELCOME_MS, self._start_session)
+        else:
+            self._start_session()
+
+    def _start_session(self):
+        self.start_id = None
         try:
-            greeter.start_session_sync(self.session_key)
+            self.greeter.start_session_sync(self.session_key)
         except GLib.Error as exc:
             print(f"start session: {exc}", file=sys.stderr)
             self._failed("Không mở được phiên làm việc")
         else:
             self.mode, self.password = None, ""
+        return False
 
     def _failed(self, form_text="Sai tài khoản hoặc mật khẩu"):
         mode, self.mode, self.password = self.mode, None, ""
