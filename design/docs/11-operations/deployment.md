@@ -142,7 +142,7 @@ Sao chép `/etc/nfc-server/ca-public/ca.crt` vào master image thành `/etc/nfc-
 | Bước | Ai | Việc | Kiểm tra |
 |---|---|---|---|
 | 1 | Admin | Dựng/cập nhật Server, chạy migration, kiểm `GET /system/health` | `db`, `mqtt` = `ok`, không có `crl_expiring` |
-| 2 | Kỹ thuật viên | Clone Master Image ra các máy (Clonezilla/PXE), bật máy | Màn hình Lab Greeter hiện "chưa có dữ liệu" |
+| 2 | Kỹ thuật viên | Clone Master Image ra các máy (Clonezilla/PXE), bật máy | Màn hình Lab Greeter hiện "Máy chưa sẵn sàng" tới khi máy được duyệt |
 | 3 | Admin | Dashboard → Yêu cầu đăng ký → "Duyệt tất cả" cho Zone, tiền tố tên máy | Số yêu cầu = số máy đã clone; xử lý riêng các yêu cầu có cờ trùng |
 | 4 | Admin | Cấu hình profile mặc định cho máy/zone, nhập user, nhóm, thẻ, lịch | `/schedules/validate` không có cảnh báo `missing_profile` |
 | 5 | — | Máy nhận snapshot đầu tiên | Dashboard: mọi máy `online`, `in_sync`, `trust_state = Fresh` |
@@ -190,7 +190,9 @@ Một nơi duy nhất cho mọi tham số trước đây ghi "chốt sau". Giá 
 | Hạn mức outbox | 50.000 mục | Agent | Nhiều tuần offline; đầy thì chặn quẹt để không mất nhật ký |
 | Lô outbox | 50 mục, 1 lô chờ ACK | Agent | ADR-002 §5 |
 | Hiệu lực "cho phép đăng nhập một lần" | 30s | Agent | Từ `granted` tới khi PAM hỏi |
-| Agent chờ trước khi greeter sẵn sàng | 10s | Greeter | Quá thì greeter hiện `data_stale` và đường dự phòng |
+| Agent chờ trước khi greeter sẵn sàng | 10s | Greeter | Quá thì greeter hiện "Máy chưa sẵn sàng"; đường dự phòng luôn mở được (F2) |
+| Greeter giữ thông báo từ chối | 6s | Greeter | D-036 |
+| Greeter giữ lời chào trước khi mở phiên | 1,5s | Greeter | D-036 |
 | Đẩy outbox khi tắt máy có kế hoạch | tối đa 5s | Agent | Không giữ máy tắt lâu; phần còn lại gửi lần sau |
 | Teardown | 2s SIGTERM, tổng 3s, thêm tới 5s | Agent | ADR-008, S7b |
 | PAM chờ Agent | 3s | `pam_nfc.so` | ADR-005 |

@@ -1,6 +1,7 @@
 """One swipe end to end inside the agent: write-ahead before teardown, then permission, then greeter (D-005)."""
 
 import json
+import threading
 
 import pytest
 from test_sessions import Clock, FakeOS
@@ -12,7 +13,7 @@ from nfc_agent.domain.model import Outcome
 from nfc_agent.infra import crypto
 from nfc_agent.infra.ipc import AuthGate
 from nfc_agent.infra.logind import OsSession
-from nfc_agent.infra.reader import SwipeError
+from nfc_agent.infra.reader import ReaderAvailable, ReaderUnavailable, SwipeError
 from nfc_agent.infra.store import Store
 
 OTHER_UID = "04A32B1C5D6E80"
@@ -25,6 +26,9 @@ class Greeter:
     def push(self, event):
         self.events.append(event)
         return True
+
+    def set_status(self, status):
+        self.status = status
 
 
 @pytest.fixture
@@ -226,3 +230,41 @@ def test_run_forever_returns_on_call_event_setting_stopping(agent):
     a.run_forever()
     assert called == [True]
     assert a.stopping.is_set()
+
+
+def test_login_screen_is_told_whether_the_machine_can_take_a_card(agent, tmp_path):
+    a, _, clock, greeter = agent
+    a.update_greeter_status()
+    assert greeter.status == {
+        "event": "machine_status",
+        "machine": IDENT.mqtt_identity,
+        "reader": True,
+        "data": "ok",
+    }
+    clock.wall = a.store.lease().trusted_until
+    a.update_greeter_status()
+    assert greeter.status["data"] == "stale"
+    empty, _ = Store.open(tmp_path / "empty.db", IDENT, "boot-1", clock=lambda: clock.wall)
+    a.store, full = empty, a.store
+    a.update_greeter_status()
+    assert greeter.status["data"] == "none"
+    a.store = full
+    empty.close()
+
+
+@pytest.mark.parametrize(
+    "events, ok", [([ReaderUnavailable("x")], False), ([ReaderUnavailable("x"), ReaderAvailable()], True)]
+)
+def test_login_screen_is_told_about_the_reader(agent, events, ok):
+    a, _, _, greeter = agent
+    done = threading.Event()
+
+    class Detector:
+        def events(self):
+            yield from events
+            done.set()
+
+    a.start_reader(Detector())
+    assert done.wait(2)
+    a.update_greeter_status()
+    assert greeter.status["reader"] is ok

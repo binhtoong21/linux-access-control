@@ -5,7 +5,8 @@
 """Lab Custom Greeter (ADR-005 §3–5): waits for the agent's push events and logs the shared profile in.
 
 Runs as user `lightdm` under LightDM, started through lab-greeter-wrapper.sh. Holds no business logic: the agent
-decides; the greeter shows the result and drives LightDM. Password fallback is for technicians (D-007.2).
+decides; the greeter shows the result (greeter_state, greeter_view) and drives LightDM. Password fallback is for
+technicians (D-007.2).
 """
 
 import json
@@ -20,74 +21,37 @@ import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("LightDM", "1")
 from gi.repository import GLib, Gtk, LightDM  # noqa: E402
+from greeter_state import GreeterState  # noqa: E402
+from greeter_view import GreeterView  # noqa: E402
 
 PUSH_SOCK = "/run/nfc/greeter-push.sock"
 STARTUP_HANDSHAKE = 1.2  # seconds before greeter_ready (ADR-005 §4, S6/S7)
-MESSAGE_SECONDS = 4.0
-
-DENY_TEXT = {  # ADR-005 §3, same reason codes as CR-001
-    "unknown_card": "Thẻ chưa có trong dữ liệu của máy này!",
-    "card_disabled": "Thẻ đã bị vô hiệu hóa hoặc báo mất!",
-    "user_inactive": "Tài khoản đang bị tạm khóa!",
-    "no_schedule": "Bạn không có lịch sử dụng máy này!",
-    "out_of_schedule": "Bạn không có ca học hợp lệ trong khung giờ này!",
-    "ambiguous_profile": "Lịch học bị xung đột môi trường máy trạm!",
-    "profile_disabled": "Môi trường học tập (profile OS) đang tạm đóng!",
-    "profile_not_found": "Không tìm thấy cấu hình môi trường máy trạm!",
-    "workstation_busy": "Máy đang có phiên của người khác chưa hết giờ!",
-    "already_active": "Bạn đang trong phiên làm việc của mình!",
-    "data_stale": "Dữ liệu phòng lab tạm thời quá hạn. Vui lòng báo Kỹ thuật viên!",
-    "invalid_uid": "Không đọc được thẻ, vui lòng quẹt lại!",
-    "reader_error": "Không đọc được thẻ, vui lòng quẹt lại!",
-    "internal_error": "Máy trạm gặp lỗi, vui lòng báo Kỹ thuật viên!",
-}
-IDLE = "Vui lòng quẹt thẻ để đăng nhập"
+REFRESH_MS = 250
+WELCOME_MS = 1500  # the screen goes black once the session starts: leave time to read the welcome (D-034, D-036)
 
 
-class LabGreeter(Gtk.Window):
+class LabGreeter:
     def __init__(self):
-        super().__init__(title="Phòng Lab")
-        self.fullscreen()
-        box = Gtk.Box(
-            orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER
-        )
-        title = Gtk.Label()
-        title.set_markup("<span size='xx-large' weight='bold'>PHÒNG MÁY</span>")
-        self.status = Gtk.Label()
-        self._show(IDLE)
-        self.user_entry = Gtk.Entry(placeholder_text="Tài khoản bảo trì")
-        self.pass_entry = Gtk.Entry(placeholder_text="Mật khẩu", visibility=False)
-        self.pass_entry.connect("activate", self.on_fallback)
-        button = Gtk.Button(label="Đăng nhập bảo trì")
-        button.connect("clicked", self.on_fallback)
-        for w in (title, self.status, self.user_entry, self.pass_entry, button):
-            box.pack_start(w, False, False, 4)
-        self.add(box)
+        self.state = GreeterState(time.monotonic())
+        self.view = GreeterView(self.on_password, self.on_form_closed)
+        self.mode = None  # authentication in progress: None | "card" | "password"
+        self.password = ""
+        self.start_id = None  # delayed session start of a card login
 
         self.greeter = LightDM.Greeter()
         self.greeter.connect("show-prompt", self.on_prompt)
         self.greeter.connect("authentication-complete", self.on_auth_complete)
         self.greeter.connect_to_daemon_sync()
         self.session_key = self._pick_session()
-        self.fallback = False
-        self._reset_id = None
+        self.view.connect("destroy", Gtk.main_quit)
+        self.view.show_all()
+        GLib.timeout_add(REFRESH_MS, self._refresh)
         threading.Thread(target=self._ipc_loop, daemon=True).start()
 
-    # ---------------------------------------------------------------- UI
-    def _show(self, text, color=None):
-        color_attr = f" foreground='{color}'" if color else ""
-        self.status.set_markup(f"<span size='x-large'{color_attr}>{GLib.markup_escape_text(text)}</span>")
-
-    def _flash(self, text, color):
-        self._show(text, color)
-        if self._reset_id:
-            GLib.source_remove(self._reset_id)
-        self._reset_id = GLib.timeout_add(int(MESSAGE_SECONDS * 1000), self._back_to_idle)
-
-    def _back_to_idle(self):
-        self._reset_id = None
-        self._show(IDLE)
-        return False
+    def _refresh(self):
+        self.view.set_machine(self.state.machine)
+        self.view.set_screen(self.state.screen(time.monotonic()))
+        return True
 
     @staticmethod
     def _pick_session():
@@ -102,6 +66,7 @@ class LabGreeter(Gtk.Window):
                 with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
                     s.connect(PUSH_SOCK)
                     s.sendall(b'{"action": "greeter_ready"}\n')
+                    GLib.idle_add(self._on_link, True)
                     buf = b""
                     while chunk := s.recv(4096):
                         buf += chunk
@@ -110,51 +75,97 @@ class LabGreeter(Gtk.Window):
                             if line.strip():
                                 GLib.idle_add(self._on_event, json.loads(line))
             except (OSError, ValueError):
-                time.sleep(0.5)  # agent not up yet or restarted: keep trying, fallback stays usable
+                pass
+            GLib.idle_add(self._on_link, False)
+            time.sleep(0.5)  # agent not up yet or restarted: keep trying, fallback stays usable
 
-    def _on_event(self, ev):
-        kind = ev.get("event")
-        if kind == "card_granted":
-            self._flash(f"Xin chào {ev.get('display_name', '')}! Đang vào Desktop…", "#15803d")
-            self.fallback = False
-            if self.greeter.get_in_authentication():
-                self.greeter.cancel_authentication()
-            self.greeter.authenticate(ev["os_username"])
-        elif kind == "card_denied":
-            self._flash(DENY_TEXT.get(ev.get("reason"), "Không thể đăng nhập."), "#b91c1c")
-        elif kind == "teardown_wait":
-            self._show("Đang dọn dẹp phiên trước, vui lòng chờ trong giây lát…", "#a16207")
-        elif kind == "teardown_failed":
-            self._flash("Máy trạm gặp sự cố giải phóng tài nguyên. Vui lòng liên hệ Kỹ thuật viên!", "#b91c1c")
-        elif kind == "status":
-            self._show(ev.get("text", IDLE))
+    def _on_link(self, up):
+        if up:
+            self.state.connected()
+        else:
+            self.state.disconnected(time.monotonic())
         return False
 
+    def _on_event(self, ev):
+        if isinstance(ev, dict):
+            self.state.on_event(ev, time.monotonic())
+            if ev.get("event") == "card_granted":
+                self.view.close_form()
+                self._authenticate("card", ev.get("os_username"))
+            self._refresh()
+        return False
+
+    # ---------------------------------------------------------------- technician form
+    def on_password(self, user, password):
+        self.state.clear_result()
+        self._authenticate("password", user, password)
+
+    def on_form_closed(self):
+        if self.mode == "password":
+            self.mode, self.password = None, ""
+            try:
+                self.greeter.cancel_authentication()
+            except GLib.Error as exc:
+                print(f"cancel authentication: {exc}", file=sys.stderr)
+
     # ---------------------------------------------------------------- LightDM
-    def on_fallback(self, _widget):
-        user = self.user_entry.get_text().strip()
-        if not user:
+    def _authenticate(self, mode, user, password=""):
+        if self.start_id is not None:  # a newer login replaces one still showing its welcome
+            GLib.source_remove(self.start_id)
+            self.start_id = None
+        self.mode, self.password = mode, password
+        if not isinstance(user, str) or not user:  # "" would make LightDM prompt for a name
+            self._failed()
             return
-        self.fallback = True
-        if self.greeter.get_in_authentication():
-            self.greeter.cancel_authentication()
-        self.greeter.authenticate(user)
+        try:
+            if self.greeter.get_in_authentication():
+                self.greeter.cancel_authentication()
+            self.greeter.authenticate(user)
+        except GLib.Error as exc:
+            print(f"authenticate: {exc}", file=sys.stderr)
+            self._failed()
 
     def on_prompt(self, greeter, _text, _prompt_type):
         # Card logins are already authorized by pam_nfc.so; only the technician fallback types a password.
-        greeter.respond(self.pass_entry.get_text() if self.fallback else "")
+        if self.mode is None:
+            return
+        try:
+            greeter.respond(self.password)
+        except GLib.Error as exc:
+            print(f"respond: {exc}", file=sys.stderr)
+            self._failed()
 
     def on_auth_complete(self, greeter):
-        if greeter.get_is_authenticated():
-            greeter.start_session_sync(self.session_key)
+        if self.mode is None:  # a cancelled authentication also completes
+            return
+        if not greeter.get_is_authenticated():
+            self._failed()
+        elif self.mode == "card":
+            self.start_id = GLib.timeout_add(WELCOME_MS, self._start_session)
         else:
-            self.pass_entry.set_text("")
-            self._flash("Xác thực thất bại!", "#b91c1c")
+            self._start_session()
+
+    def _start_session(self):
+        self.start_id = None
+        try:
+            self.greeter.start_session_sync(self.session_key)
+        except GLib.Error as exc:
+            print(f"start session: {exc}", file=sys.stderr)
+            self._failed("Không mở được phiên làm việc")
+        else:
+            self.mode, self.password = None, ""
+        return False
+
+    def _failed(self, form_text="Sai tài khoản hoặc mật khẩu"):
+        mode, self.mode, self.password = self.mode, None, ""
+        if mode == "password":
+            self.view.form_failed(form_text)
+        elif mode == "card":
+            self.state.login_failed(time.monotonic())
+            self._refresh()
 
 
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # clean exit 0 when LightDM hands over (S10)
-    win = LabGreeter()
-    win.connect("destroy", Gtk.main_quit)
-    win.show_all()
+    lab_greeter = LabGreeter()
     Gtk.main()

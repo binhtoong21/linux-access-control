@@ -147,6 +147,14 @@ Admin được tắt profile đang là mặc định, hoặc để máy không c
 Yêu cầu cho Dashboard (M4): profile mặc định là nút chọn một (không bỏ chọn được); tắt profile đang là mặc định phải qua hộp xác nhận nêu rõ hệ quả.
 **Nguồn:** [08-api/api.md](08-api/api.md) "Zone và Máy trạm", FR-007, D-009, D-019.
 
+### D-036: Màn hình đăng nhập máy trạm (làm rõ FR-010, FR-011, ADR-005 §3, §5)
+
+1. **Một thông điệp mỗi lúc:** kết quả lần quẹt > trạng thái máy (mất Agent, mất đầu đọc, dữ liệu không tin cậy) > chờ thẻ. Câu chữ trung lập miền, nêu việc cần làm.
+2. **Báo trước khi quẹt:** Agent đẩy `machine_status` cho greeter. Chỉ để hiển thị, không tham gia quyết định đăng nhập.
+3. **Form mật khẩu ẩn** sau nút hoặc F2, tự đóng sau 60 giây không thao tác. Không phụ thuộc Agent (BR-004).
+4. **Giữ lời chào 1,5 giây** trước khi mở phiên: LightDM chuyển sang màn đen ngay khi phiên bắt đầu, mà màn hình là xác nhận duy nhất (D-034).
+5. Greeter không có window manager nên `fullscreen()` không có tác dụng; cửa sổ tự đặt theo kích thước màn hình.
+
 ### D-035: Khôi phục CSDL cũ không được làm lùi thu hồi chứng chỉ; máy đổi định danh sau bản sao lưu xử lý bằng thao tác (làm rõ D-016)
 Khôi phục CSDL Server từ bản sao lưu cũ (`pilot-runbook.md`) làm lùi cả những gì xảy ra sau thời điểm sao lưu. D-016 chỉ xử lý **version snapshot** bị lùi. Hai thứ khác cũng lùi theo nhưng chưa được tính:
 - **Thế hệ khóa**: máy được duyệt cài lại sau thời điểm sao lưu giữ `key_version` mới trong `identity/`, CSDL chỉ biết thế hệ cũ. Snapshot và lease ký bằng `K_m` cũ bị máy từ chối (`key_version_mismatch`, ADR-007), nên máy hết lease sau 24h.

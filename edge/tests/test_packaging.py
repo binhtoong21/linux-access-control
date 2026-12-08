@@ -114,6 +114,14 @@ def test_greeter_selection_is_a_vendor_config():
     assert conffiles.splitlines() == ["/etc/modprobe.d/blacklist-nfc-pn533.conf"]
 
 
+def test_package_ships_every_greeter_file():
+    build_script = (PACKAGING / "build-deb.sh").read_text(encoding="utf-8")
+    for path in (EDGE / "greeter").glob("*.py"):
+        assert path.name in build_script
+    assert "greeter/icons/*.svg" in build_script
+    assert {p.stem for p in (EDGE / "greeter" / "icons").glob("*.svg")} == {"card", "ok", "warn", "denied"}
+
+
 SHELL_FILES = [
     PACKAGING / "build-deb.sh",
     PACKAGING / "nfc-agent",

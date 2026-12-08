@@ -21,6 +21,12 @@ install -Dm755 "$PACKAGING/nfc-agent" "$ROOT/usr/bin/nfc-agent"
 install -Dm644 "$PACKAGING/nfc-agent.service" "$ROOT/lib/systemd/system/nfc-agent.service"
 install -Dm644 "$EDGE_DIR/pam/pam_nfc.so" "$ROOT/lib/x86_64-linux-gnu/security/pam_nfc.so"
 install -Dm755 "$EDGE_DIR/greeter/lab_greeter.py" "$ROOT/usr/lib/nfc-agent/lab_greeter.py"
+for module in greeter_state.py greeter_view.py; do
+    install -Dm644 "$EDGE_DIR/greeter/$module" "$ROOT/usr/lib/nfc-agent/$module"
+done
+for icon in "$EDGE_DIR"/greeter/icons/*.svg; do
+    install -Dm644 "$icon" "$ROOT/usr/lib/nfc-agent/icons/$(basename "$icon")"
+done
 install -Dm755 "$EDGE_DIR/greeter/lab-greeter-wrapper.sh" "$ROOT/usr/lib/nfc-agent/lab-greeter-wrapper.sh"
 install -Dm755 "$PACKAGING/debian/nfc-pam-config" "$ROOT/usr/lib/nfc-agent/nfc-pam-config"
 install -Dm644 "$PACKAGING/lab-greeter.desktop" "$ROOT/usr/share/xgreeters/lab-greeter.desktop"
