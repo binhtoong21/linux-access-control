@@ -179,7 +179,14 @@ class GreeterHub(threading.Thread):
         if self._conn is None:
             return False
         try:
-            self._conn.sendall((json.dumps(event, ensure_ascii=False) + "\n").encode())
+            # Never wait for a greeter that stopped reading: the caller is the agent's only worker thread.
+            self._conn.sendall((json.dumps(event, ensure_ascii=False) + "\n").encode(), socket.MSG_DONTWAIT)
             return True
         except OSError:
+            try:
+                self._conn.shutdown(socket.SHUT_RDWR)  # maybe half a line sent: make the greeter reconnect
+            except OSError:
+                pass
+            self._conn = None
+            self.ready.clear()
             return False
