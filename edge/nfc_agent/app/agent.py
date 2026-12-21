@@ -20,8 +20,9 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..domain.clock import trust_state
 from ..domain.evaluation import evaluate
-from ..domain.model import Decision, Outcome
+from ..domain.model import Decision, Outcome, TrustState
 from ..infra import crypto
 from ..infra.identity import Identity
 from ..infra.ipc import AuthGate, GreeterHub, PamServer, _bind_unix, peer_uid
@@ -85,6 +86,7 @@ class Agent:
         self.events: queue.Queue = queue.Queue()
         self.stopping = threading.Event()  # set by SIGTERM; run_forever returns
         self.sync = sync  # None: no MQTT credentials (dev-provisioned identity), the agent runs offline
+        self.reader_ok = True  # written by the reader thread, only shown on the login screen
         self.link = None  # infra.mqtt.MqttLink once started by build()
 
     # ------------------------------------------------------------------ one swipe
@@ -159,6 +161,21 @@ class Agent:
         if self.greeter is not None:
             self.greeter.push(event)
 
+    def update_greeter_status(self) -> None:
+        """What the login screen shows before anyone swipes (FR-011). Display only: every swipe is still evaluated."""
+        if self.greeter is None:
+            return
+        trust = trust_state(self.wall(), self.store.lease())
+        data = {TrustState.FRESH: "ok", TrustState.NO_DATA: "none"}.get(trust, "stale")
+        self.greeter.set_status(
+            {
+                "event": "machine_status",
+                "machine": self.identity.mqtt_identity,
+                "reader": self.reader_ok,
+                "data": data,
+            }
+        )
+
     # ------------------------------------------------------------------ loop
     def run_forever(self) -> None:
         next_tick = next_alive = next_discovery = 0.0
@@ -179,6 +196,7 @@ class Agent:
             now = time.monotonic()
             if now >= next_tick:
                 self._safe(self.sessions.tick)
+                self._safe(self.update_greeter_status)
                 if self.sync is not None:
                     self._safe(self.sync.tick)
                 next_tick = now + 1.0
@@ -204,8 +222,10 @@ class Agent:
                 elif isinstance(ev, SwipeError):
                     self.events.put(("error", ev))
                 elif isinstance(ev, ReaderUnavailable):
+                    self.reader_ok = False
                     log.warning("card reader unavailable: %s", ev.detail)
                 elif isinstance(ev, ReaderAvailable):
+                    self.reader_ok = True
                     log.info("card reader available")
 
         threading.Thread(target=loop, daemon=True, name="reader").start()

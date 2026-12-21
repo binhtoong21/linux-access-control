@@ -4,6 +4,7 @@ import json
 import os
 import socket
 import sys
+import threading
 import time
 
 import pytest
@@ -104,3 +105,39 @@ def test_greeter_hub_pushes_after_ready(tmp_path):
         s.settimeout(2)
         assert json.loads(s.recv(256))["event"] == "card_granted"
     time.sleep(0.1)
+
+
+@linux_only
+def test_every_ready_greeter_gets_the_current_status_once(tmp_path):
+    from nfc_agent.infra.ipc import GreeterHub
+
+    hub = GreeterHub(tmp_path / "push.sock", group=None)
+    hub.start()
+    hub.set_status({"event": "machine_status", "reader": False})  # before any greeter
+    for expected in (False, True):
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(2)
+            s.connect(str(tmp_path / "push.sock"))
+            s.sendall(b'{"action": "greeter_ready"}\n')
+            lines = s.makefile()
+            assert json.loads(lines.readline())["reader"] is expected
+            hub.set_status({"event": "machine_status", "reader": expected})  # unchanged: not sent again
+            hub.set_status({"event": "machine_status", "reader": not expected})
+            assert json.loads(lines.readline())["reader"] is (not expected)
+            lines.close()
+
+
+@linux_only
+def test_greeter_that_stops_reading_never_blocks_the_agent(tmp_path):
+    from nfc_agent.infra.ipc import GreeterHub
+
+    hub = GreeterHub(tmp_path / "push.sock", group=None)
+    hub.start()
+    with socket.socket(socket.AF_UNIX) as s:
+        s.connect(str(tmp_path / "push.sock"))
+        s.sendall(b'{"action": "greeter_ready"}\n')
+        assert hub.ready.wait(2)
+        sender = threading.Thread(target=lambda: [hub.push({"x": "y" * 4096}) for _ in range(2000)], daemon=True)
+        sender.start()
+        sender.join(5)
+        assert not sender.is_alive() and not hub.push({})

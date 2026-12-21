@@ -159,19 +159,9 @@ Giao diện đăng nhập chuyên dụng cho phòng lab (`/usr/local/bin/lab_gre
    - Greeter lập tức gọi API `lightdm_greeter_authenticate(greeter, "student")` và `lightdm_greeter_start_session_sync(greeter, "ubuntu")`.
    - Màn hình tự động mở thẳng vào Desktop GNOME mà người dùng không cần chạm vào bất kỳ thiết bị nhập liệu nào.
 3. **Hiển Thị Lý Do Từ Chối Đồng Bộ Nghiệp Vụ (FR-010, FR-011, CR-001):**
-   - Khi quẹt thẻ không được cấp quyền, Agent bắn sự kiện `denied` kèm mã lý do chuẩn hóa:
-     * `user_inactive`: *"Tài khoản sinh viên đang bị tạm khóa hoặc thôi học!"*
-     * `card_disabled`: *"Thẻ sinh viên đã bị vô hiệu hóa hoặc báo mất!"*
-     * `unknown_card`: *"Thẻ chưa có trong dữ liệu của máy này!"*
-     * `no_schedule`: *"Bạn không có lịch sử dụng máy này!"*
-     * `out_of_schedule`: *"Bạn không có ca học hợp lệ trong khung giờ này!"*
-     * `profile_disabled`: *"Môi trường học tập (profile OS) đang tạm đóng!"*
-     * `profile_not_found`: *"Không tìm thấy cấu hình môi trường máy trạm!"*
-     * `ambiguous_profile`: *"Lịch học bị xung đột môi trường máy trạm!"*
-     * `noop(already_active)`: *"Bạn đang trong phiên làm việc của mình!"*
-     * `workstation_busy`: *"Máy đang có phiên của người khác chưa hết giờ!"*
-     * `data_stale`: *"Dữ liệu phòng lab tạm thời quá hạn lease. Vui lòng báo Kỹ thuật viên!"*
-   - Thông báo xuất hiện nổi bật trong 4.0 giây rồi tự động hoàn nguyên về trạng thái chờ quẹt thẻ ban đầu.
+   - Khi quẹt thẻ không được cấp quyền, Agent bắn sự kiện `card_denied` kèm mã lý do của CR-001. Greeter hiện lý do và việc cần làm trong 6 giây rồi về trạng thái chờ; quẹt lại thì thay ngay. Câu chữ từng mã nằm ở một chỗ: `edge/greeter/greeter_state.py` (trung lập miền, D-036).
+   - Agent gửi `machine_status` (tên máy, đầu đọc, dữ liệu) khi thay đổi và khi greeter vừa kết nối, để màn hình báo trước khi quẹt. Chỉ để hiển thị; mọi lần quẹt vẫn được Agent đánh giá.
+
 
 ---
 
@@ -191,7 +181,7 @@ Dựa trên phát hiện kỹ thuật đắt giá của Spike S6 và S7:
 
 1. **Phân Định Đối Tượng Sử Dụng Fallback (D-007):**
    - Màn hình Custom Greeter cung cấp khung nhập mật khẩu dự phòng gồm 2 ô: **Username** và **Password**.
-   - Khung này **chỉ dành riêng cho Kỹ thuật viên / Quản trị viên IT** sử dụng tài khoản bảo trì độc lập (ví dụ `labadmin`, `binhtong` có mật khẩu). Sinh viên không có mật khẩu đăng nhập tài khoản dùng chung `student`.
+   - Khung ẩn sau nút "Đăng nhập kỹ thuật viên" hoặc phím F2 (D-036), mở được cả khi Agent không chạy, và **chỉ dành riêng cho Kỹ thuật viên / Quản trị viên IT** sử dụng tài khoản bảo trì độc lập (ví dụ `labadmin`, `binhtong` có mật khẩu). Sinh viên không có mật khẩu đăng nhập tài khoản dùng chung `student`.
 2. **Kịch Bản Tự Động Hồi Phục Qua Launcher Wrapper Script (`lab-greeter-wrapper.sh`):**
    - Thay vì LightDM trực tiếp gọi `lab_greeter.py`, tệp cấu hình chọn greeter đặt `greeter-session=lab-greeter`, và tệp `/usr/share/xgreeters/lab-greeter.desktop` trỏ `Exec=` tới wrapper (LightDM chọn greeter theo tên tệp `.desktop`, không theo tên script). Đường dẫn khi cài bằng gói `nfc-agent` (M5.1): tệp chọn greeter `/usr/share/lightdm/lightdm.conf.d/99-lab-greeter.conf` (thư mục cấu hình của gói, không phải conffile, để gỡ gói thì LightDM tự về greeter chuẩn), wrapper `/usr/lib/nfc-agent/lab-greeter-wrapper.sh`, greeter `/usr/lib/nfc-agent/lab_greeter.py`. Spike S10 dùng bản cài tay ở `/etc/lightdm/lightdm.conf.d/` và `/usr/local/bin/`.
    - Kịch bản wrapper (bản cài tay của S10; bản trong gói chỉ khác đường dẫn tới `lab_greeter.py`):

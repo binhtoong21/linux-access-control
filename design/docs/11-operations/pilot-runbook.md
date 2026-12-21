@@ -57,8 +57,12 @@ Chỉ khi phòng trống: thêm một lịch tạm cho nhóm, một ngày (`vali
 ### Người dùng bỏ đi không đăng xuất
 Máy bận tới hết phiên; người khác quẹt sẽ bị từ chối `workstation_busy` (desktop đang mở hiện thông báo "máy đang có người dùng"). Cần giải phóng máy sớm: kỹ thuật viên vào bằng tài khoản quản trị cục bộ (TTY hoặc SSH) chạy `sudo loginctl terminate-user <profile>` (ví dụ `student`), hoặc khởi động lại máy. Agent tự kết thúc phiên và màn hình đăng nhập hiện lại. Dữ liệu chưa lưu của người cũ bị mất.
 
-### Greeter báo "Dữ liệu phòng lab tạm thời quá hạn"
-Máy không còn dữ liệu tin cậy (`denied(data_stale)`): đã quá lease vì không nhận được lease mới > 24h, giờ máy bị lùi quá mốc sàn, hoặc máy chưa từng nhận snapshot. Máy từ chối mọi thẻ (fail-closed). Kiểm tra mạng của máy và trạng thái Server/broker; máy nhận lease ngay khi kết nối lại, không cần làm gì trên máy. Trong lúc chờ: kỹ thuật viên đăng nhập bằng mật khẩu (đường dự phòng, BR-004).
+### Greeter báo "Máy chưa thể nhận thẻ"
+Máy không còn dữ liệu tin cậy (`denied(data_stale)`): đã quá lease vì không nhận được lease mới > 24h, giờ máy bị lùi quá mốc sàn, hoặc máy chưa từng nhận snapshot. Máy từ chối mọi thẻ (fail-closed). Kiểm tra mạng của máy và trạng thái Server/broker; máy nhận lease ngay khi kết nối lại, không cần làm gì trên máy. Trong lúc chờ: kỹ thuật viên đăng nhập bằng mật khẩu (phím F2 ở màn hình đăng nhập, BR-004).
+
+### Greeter báo "Không tìm thấy đầu đọc thẻ" hoặc "Máy chưa sẵn sàng"
+- "Không tìm thấy đầu đọc thẻ": cắm lại đầu đọc; màn hình tự về chờ thẻ trong vài giây. Vẫn báo thì kiểm tra `pcscd`.
+- "Máy chưa sẵn sàng": greeter không nối được Agent quá 10 giây. Máy mới thì duyệt đăng ký trên dashboard; máy đang dùng thì xem `systemctl status nfc-agent`.
 
 ## Buổi đặc biệt
 

@@ -5,7 +5,8 @@ PAM channel  /run/nfc-agent.sock         0660 root:root, peer must be UID 0 (SO_
              (line protocol so the C module needs no JSON parsing)
 Greeter      /run/nfc/greeter-push.sock  0770 root:lightdm (needs CAP_CHOWN, S11); JSON lines both ways.
              greeter -> agent: {"action": "greeter_ready"}
-             agent -> greeter: {"event": "card_granted" | "card_denied" | "teardown_wait" | "teardown_failed" | ...}
+             agent -> greeter: {"event": "card_granted" | "card_denied" | "teardown_wait" | "teardown_failed"
+                                         | "machine_status"}
 """
 
 from __future__ import annotations
@@ -129,11 +130,12 @@ class PamServer(threading.Thread):
 class GreeterHub(threading.Thread):
     """Keeps the connection of the greeter that said greeter_ready; push() sends one JSON event to it."""
 
-    def __init__(self, path: Path = GREETER_SOCKET, group: str = "lightdm"):
+    def __init__(self, path: Path = GREETER_SOCKET, group: str | None = "lightdm"):
         super().__init__(daemon=True, name="greeter-hub")
         self._srv = _bind_unix(path, 0o770, group)
         self._lock = threading.Lock()
         self._conn: socket.socket | None = None
+        self._status: dict | None = None
         self.ready = threading.Event()
 
     def run(self) -> None:
@@ -151,6 +153,8 @@ class GreeterHub(threading.Thread):
                     if line.strip() and json.loads(line).get("action") == "greeter_ready":
                         with self._lock:
                             self._conn = conn
+                            if self._status is not None:
+                                self._send(self._status)
                         self.ready.set()
         except (OSError, ValueError):
             pass
@@ -162,11 +166,27 @@ class GreeterHub(threading.Thread):
 
     def push(self, event: dict) -> bool:
         with self._lock:
-            conn = self._conn
-        if conn is None:
+            return self._send(event)
+
+    def set_status(self, status: dict) -> None:
+        """The machine's current state: sent when it changes and to every greeter that becomes ready."""
+        with self._lock:
+            if status != self._status:
+                self._status = status
+                self._send(status)
+
+    def _send(self, event: dict) -> bool:  # caller holds the lock, so two threads never interleave lines
+        if self._conn is None:
             return False
         try:
-            conn.sendall((json.dumps(event, ensure_ascii=False) + "\n").encode())
+            # Never wait for a greeter that stopped reading: the caller is the agent's only worker thread.
+            self._conn.sendall((json.dumps(event, ensure_ascii=False) + "\n").encode(), socket.MSG_DONTWAIT)
             return True
         except OSError:
+            try:
+                self._conn.shutdown(socket.SHUT_RDWR)  # maybe half a line sent: make the greeter reconnect
+            except OSError:
+                pass
+            self._conn = None
+            self.ready.clear()
             return False
