@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 LOGIN_PERMISSION_TTL = 30.0  # seconds from granted to PAM asking (deployment.md, Bảng Tham Số)
+GRANT_HOLD = 25.0  # a card_granted waits this long for a greeter; shorter than the permission it announces
 PAM_SOCKET = Path("/run/nfc-agent.sock")
 GREETER_SOCKET = Path("/run/nfc/greeter-push.sock")
 
@@ -128,10 +129,22 @@ class PamServer(threading.Thread):
 
 
 class GreeterHub(threading.Thread):
-    """Keeps the connection of the greeter that said greeter_ready; push() sends one JSON event to it."""
+    """Keeps the connection of the greeter that said greeter_ready; push() sends one JSON event to it.
 
-    def __init__(self, path: Path = GREETER_SOCKET, group: str | None = "lightdm"):
+    Right after a logout, or at boot, there is no greeter for a few seconds. A card_granted pushed then is handed over
+    at greeter_ready (ADR-005 §4, D-037), unless its permission was revoked (forget_grant). Refusals are not kept:
+    shown later they would describe a situation that has passed.
+    """
+
+    def __init__(
+        self,
+        path: Path = GREETER_SOCKET,
+        group: str | None = "lightdm",
+        clock: Callable[[], float] = time.monotonic,
+    ):
         super().__init__(daemon=True, name="greeter-hub")
+        self._clock = clock
+        self._held: tuple[dict, float] | None = None  # (card_granted nobody received, deadline)
         self._srv = _bind_unix(path, 0o770, group)
         self._lock = threading.Lock()
         self._conn: socket.socket | None = None
@@ -155,6 +168,9 @@ class GreeterHub(threading.Thread):
                             self._conn = conn
                             if self._status is not None:
                                 self._send(self._status)
+                            held, self._held = self._held, None
+                            if held is not None and self._clock() < held[1]:
+                                self._send(held[0])
                         self.ready.set()
         except (OSError, ValueError):
             pass
@@ -166,7 +182,15 @@ class GreeterHub(threading.Thread):
 
     def push(self, event: dict) -> bool:
         with self._lock:
-            return self._send(event)
+            sent = self._send(event)
+            if event.get("event") == "card_granted":
+                self._held = None if sent else (event, self._clock() + GRANT_HOLD)
+            return sent
+
+    def forget_grant(self) -> None:
+        """The permission behind a waiting card_granted was revoked (AuthGate.clear)."""
+        with self._lock:
+            self._held = None
 
     def set_status(self, status: dict) -> None:
         """The machine's current state: sent when it changes and to every greeter that becomes ready."""

@@ -7,7 +7,7 @@ from nfc_agent.app.sessions import PENDING_TIMEOUT, SessionManager
 from nfc_agent.domain.evaluation import evaluate
 from nfc_agent.domain.model import Decision, Outcome
 from nfc_agent.infra import crypto
-from nfc_agent.infra.logind import OsSession, TeardownResult
+from nfc_agent.infra.logind import LogindError, OsSession, TeardownResult
 from nfc_agent.infra.store import PendingSession, Store
 
 
@@ -112,6 +112,33 @@ def test_logout_completes_session(env):
     assert store.outbox_batch()[-1]["payload"]["end_reason"] == "user_logout"
 
 
+def test_logout_cleans_up_what_the_user_left_running(env):
+    """D-037: Ubuntu keeps background processes after a logout; the next person gets the same UID."""
+    store, os_, _, mgr, _ = env
+    _active(env)
+    del os_.sessions["student"]
+    os_.stuck = True
+    mgr.tick()
+    assert os_.teardowns == ["student"] and store.active_session() is not None  # INV-017
+    os_.stuck = False
+    mgr.tick()
+    assert store.active_session() is None
+    assert store.outbox_batch()[-1]["payload"]["end_reason"] == "user_logout"
+
+
+def test_unknown_logind_state_changes_nothing(env):
+    store, os_, _, mgr, _ = env
+    _active(env)
+
+    def broken(_username):
+        raise LogindError("timed out")
+
+    os_.gui_session = broken
+    with pytest.raises(LogindError):
+        mgr.tick()
+    assert store.active_session() is not None and os_.teardowns == []
+
+
 def test_warning_once_then_forced_logout_at_deadline(env):
     store, os_, clock, mgr, _ = env
     s = _active(env)
@@ -192,6 +219,22 @@ class TestReplacement:
 
 
 class TestRecovery:
+    def test_logind_error_at_startup_is_waited_out(self, env):
+        store, os_, clock, mgr, _ = env
+        _active(env)
+        works, waits = os_.gui_session, []
+
+        def broken(_username):
+            raise LogindError("timed out")
+
+        def sleep(seconds):
+            waits.append(seconds)
+            os_.gui_session = works
+
+        os_.gui_session = broken
+        mgr.recover_when_possible("boot-1", ("boot-1", clock.wall), ["student"], sleep=sleep)
+        assert waits == [1.0] and store.active_session() is not None
+
     def test_reboot_closes_active_as_reconstructed(self, env):
         store, os_, clock, mgr, _ = env
         s = _active(env)

@@ -2,6 +2,7 @@
 
 Teardown: disable-linger -> terminate-user (SIGTERM, up to 2.0 s) -> kill-user SIGKILL (up to 3.0 s total)
 -> report "stuck" so the caller can show the yellow banner and retry up to 5.0 s, then give up.
+SIGKILL also goes to every process of the UID: a cron job runs outside user-<UID>.slice, beyond loginctl.
 The user is "gone" when user-<UID>.slice is inactive, /run/user/<UID> is gone and no process of the user remains.
 """
 
@@ -33,11 +34,18 @@ class TeardownResult:
     seconds: float
 
 
+class LogindError(Exception):
+    """logind did not answer: nothing is known about the sessions, so nobody may be treated as logged out."""
+
+
 Runner = Callable[[list[str]], subprocess.CompletedProcess]
 
 
 def _run(cmd: list[str]) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, 124, "", f"{cmd[0]} timed out")
 
 
 class Logind:
@@ -46,9 +54,12 @@ class Logind:
 
     # ------------------------------------------------------------ sessions on seat0
     def gui_session(self, username: str) -> OsSession | None:
-        """The graphical user session of `username` on seat0, if logind has one that is not closing."""
-        listing = self._run(["loginctl", "list-sessions", "--no-legend"]).stdout.splitlines()
-        for line in listing:
+        """The graphical user session of `username` on seat0, if logind has one that is not closing.
+        Raise LogindError when logind cannot tell."""
+        listing = self._run(["loginctl", "list-sessions", "--no-legend"])
+        if listing.returncode != 0:
+            raise LogindError(listing.stderr.strip())
+        for line in listing.stdout.splitlines():
             parts = line.split()
             if len(parts) < 3 or parts[2] != username:
                 continue
@@ -64,7 +75,7 @@ class Logind:
         return None
 
     def _props(self, session_id: str) -> dict[str, str]:
-        out = self._run(
+        result = self._run(
             [
                 "loginctl",
                 "show-session",
@@ -80,8 +91,10 @@ class Logind:
                 "-p",
                 "TimestampMonotonic",
             ]
-        ).stdout
-        return dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+        )
+        if result.returncode != 0 and "No session" not in result.stderr:  # "No session": it ended after the listing
+            raise LogindError(result.stderr.strip())
+        return dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
 
     # ------------------------------------------------------------ teardown
     def user_gone(self, username: str) -> bool:
@@ -89,8 +102,8 @@ class Logind:
 
         uid = pwd.getpwnam(username).pw_uid
         slice_active = self._run(["systemctl", "is-active", f"user-{uid}.slice"]).stdout.strip() == "active"
-        procs = self._run(["pgrep", "-u", username]).stdout.strip()
-        return not slice_active and not os.path.exists(f"/run/user/{uid}") and not procs
+        no_process = self._run(["pgrep", "-u", username]).returncode == 1  # 0: some left, above 1: pgrep failed
+        return no_process and not slice_active and not os.path.exists(f"/run/user/{uid}")
 
     def _wait_gone(self, username: str, until: float) -> bool:
         while self._mono() < until:
@@ -98,6 +111,10 @@ class Logind:
                 return True
             self._sleep(POLL)
         return self.user_gone(username)
+
+    def _kill_all(self, username: str) -> None:
+        self._run(["loginctl", "kill-user", username, "-s", "SIGKILL"])
+        self._run(["pkill", "-KILL", "-u", username])
 
     def teardown(self, username: str, on_stuck: Callable[[], None] | None = None) -> TeardownResult:
         start = self._mono()
@@ -107,13 +124,13 @@ class Logind:
         self._run(["loginctl", "terminate-user", username])
         if self._wait_gone(username, start + GRACE_TIMEOUT):
             return TeardownResult(True, False, self._mono() - start)
-        self._run(["loginctl", "kill-user", username, "-s", "SIGKILL"])
+        self._kill_all(username)
         if self._wait_gone(username, start + TOTAL_TEARDOWN_TIMEOUT):
             return TeardownResult(True, True, self._mono() - start)
         if on_stuck:
             on_stuck()  # yellow banner (ADR-008 §2.4)
         while self._mono() < start + STUCK_RETRY_UNTIL:
-            self._run(["loginctl", "kill-user", username, "-s", "SIGKILL"])
+            self._kill_all(username)
             if self._wait_gone(username, min(self._mono() + 1.0, start + STUCK_RETRY_UNTIL)):
                 return TeardownResult(True, True, self._mono() - start)
         return TeardownResult(False, True, self._mono() - start)

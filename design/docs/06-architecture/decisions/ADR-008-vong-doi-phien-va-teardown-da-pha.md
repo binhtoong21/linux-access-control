@@ -72,11 +72,11 @@ Chúng tôi quyết định chuẩn hóa **Cơ chế Quản lý Vòng đời Phi
 
 ### 2. Quy trình Two-Phase Teardown Chuẩn hóa và Cơ Cấu Timeout Lồng Nhau (A6, P1-2)
 
-Khi phiên kết thúc (do hết giờ ca học hoặc do thay thế phiên hợp lệ), Agent thực thi chuỗi dọn dẹp theo cơ chế thời gian lồng nhau nghiêm ngặt:
+Khi phiên kết thúc (người dùng đăng xuất, hết giờ ca học hoặc thay thế phiên hợp lệ) và trước mỗi lần trao quyền đăng nhập mới (D-037), Agent thực thi chuỗi dọn dẹp theo cơ chế thời gian lồng nhau nghiêm ngặt:
 
 ```mermaid
 flowchart TD
-    Start["Hết hạn ca học / Thay phiên hợp lệ"] --> Step1["1. loginctl disable-linger {username}"]
+    Start["Đăng xuất / Hết hạn / Trước lần đăng nhập mới"] --> Step1["1. loginctl disable-linger {username}"]
     Step1 --> Step2["2. loginctl terminate-user {username} (Gửi SIGTERM)"]
     Step2 --> Poll1{"user-{UID}.slice biến mất?<br>(Timeout Pha 1: 2.0s)"}
     Poll1 -- "Đã giải phóng (< 2.0s)" --> Handshake["Chuyển sang Startup Handshake"]
@@ -93,7 +93,7 @@ flowchart TD
    - Phát lệnh `loginctl terminate-user <username>`. Systemd gửi tín hiệu `SIGTERM` đến toàn bộ tiến trình trong slice và ra lệnh cho `user@<UID>.service` tắt tuần tự.
    - Agent polling kiểm tra `user-<UID>.slice` và `/run/user/<UID>` mỗi 50ms với thời hạn trần **`GRACE_TIMEOUT = 2.0s`**.
 3. **Bước 3 — Pha 2: Cưỡng chế Bằng SIGKILL (thêm 1.0s, Tổng trần = 3.0s):**
-   - Nếu sau 2.0 giây mà slice chưa giải phóng hoàn toàn, Agent lập tức phát lệnh cưỡng chế: `loginctl kill-user <username> -s SIGKILL`.
+   - Nếu sau 2.0 giây mà slice chưa giải phóng hoàn toàn, Agent lập tức phát lệnh cưỡng chế: `loginctl kill-user <username> -s SIGKILL`, kèm `pkill -KILL -u <username>` cho tiến trình nằm ngoài user slice như tác vụ `cron` (D-037).
    - Polling tiếp tục trong tối đa **1.0 giây bổ sung**. Tổng thời gian cho chu trình tiêu chuẩn là **`TOTAL_TEARDOWN_TIMEOUT = 3.0s`**.
 4. **Xử lý Nhánh Quá 3.0s (Trường hợp Tài nguyên Nhân Linux Bị Kẹt):**
    - Nếu sau 3.0s slice vẫn chưa biến mất, Agent **không hủy bỏ đột ngột** yêu cầu quẹt thẻ của người mới (`staged_auth`).

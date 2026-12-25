@@ -13,7 +13,7 @@ from nfc_agent.domain.model import Outcome
 from nfc_agent.infra import crypto
 from nfc_agent.infra.ipc import AuthGate
 from nfc_agent.infra.logind import OsSession
-from nfc_agent.infra.reader import ReaderAvailable, ReaderUnavailable, SwipeError
+from nfc_agent.infra.reader import CardMissed, ReaderAvailable, ReaderUnavailable, SwipeError
 from nfc_agent.infra.store import Store
 
 OTHER_UID = "04A32B1C5D6E80"
@@ -26,6 +26,9 @@ class Greeter:
     def push(self, event):
         self.events.append(event)
         return True
+
+    def forget_grant(self):
+        self.events.append("forget_grant")
 
     def set_status(self, status):
         self.status = status
@@ -59,7 +62,7 @@ def agent(tmp_path):
 def test_granted_swipe_stages_permission_and_tells_greeter(agent):
     a, _, _, greeter = agent
     d = a.handle_swipe(UID)
-    assert d.granted
+    assert d.granted and greeter.events[0] == "forget_grant"  # an older grant dies with its permission
     assert a.store.pending_session() is not None
     assert a.gate.consume("student") == (True, "student")
     assert greeter.events[-1]["event"] == "card_granted" and "SV001" in greeter.events[-1]["display_name"]
@@ -202,6 +205,45 @@ def test_stuck_teardown_keeps_audit_but_drops_login(agent):
     assert a.store.outbox_batch()[-1]["payload"]["kind"] == "teardown_failed_stuck_resource"
     assert a.store.pending_session() is None and a.gate.pending_entry is None
     assert {"event": "teardown_failed"} in greeter.events
+
+
+def test_every_login_starts_from_a_clean_profile(agent):
+    """D-037: a process can outlive its session (agent down, cron) with no session left to replace."""
+    a, os_, _, greeter = agent
+    assert a.handle_swipe(UID).granted and os_.teardowns == ["student"]
+    os_.stuck = True
+    assert a.handle_swipe(OTHER_UID).granted
+    assert a.store.pending_session() is None and a.gate.pending_entry is None
+    assert greeter.events[-1] == {"event": "teardown_failed"}
+
+
+def test_swipe_that_cannot_be_recorded_is_shown(agent):
+    a, _, _, greeter = agent
+
+    def disk_full(*_args, **_kw):
+        a.stopping.set()
+        raise OSError("No space left on device")
+
+    a.store.record_swipe = disk_full
+    a.events.put(("uid", UID))
+    a.run_forever()
+    assert greeter.events[-1] == {"event": "card_denied", "reason": "internal_error"}
+    assert a.gate.pending_entry is None
+
+
+def test_missed_card_is_shown_but_not_audited(agent):
+    a, _, _, greeter = agent
+    done = threading.Event()
+
+    class Detector:
+        def events(self):
+            yield CardMissed()
+            done.set()
+
+    a.start_reader(Detector())
+    assert done.wait(2)
+    assert greeter.events == [{"event": "card_denied", "reason": "reader_error"}]
+    assert a.store.outbox_batch() == []
 
 
 def test_reader_error_is_audited_without_uid(agent):

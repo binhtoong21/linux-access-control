@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from nfc_agent.infra.reader import (
+    CardMissed,
     CardSwiped,
     CardUnresponsive,
     PcscBackend,
@@ -57,9 +58,9 @@ def test_retry_recovers_flaky_first_contact():
 
 
 def test_brushing_past_is_not_a_swipe():
-    """The card left before the UID could be read: no audit entry, no error on screen."""
+    """The card left before the UID could be read: no audit entry, only a hint on the screen (D-037)."""
     b = Scripted([True], reads=[CardUnresponsive("x")], present_after_retry=False)
-    assert drain(SwipeDetector(b, sleep=lambda s: None), 1) == []
+    assert drain(SwipeDetector(b, sleep=lambda s: None), 1) == [CardMissed()]
 
 
 def test_persistent_failure_is_reader_error():
@@ -99,7 +100,7 @@ def test_card_gone_after_last_retry_is_not_an_error():
             self.checks += 1
             return self.checks < 3
 
-    assert drain(SwipeDetector(GoneAtTheEnd(), sleep=lambda s: None), 1) == []
+    assert drain(SwipeDetector(GoneAtTheEnd(), sleep=lambda s: None), 1) == [CardMissed()]
 
 
 def test_missing_reader_does_not_spin():
