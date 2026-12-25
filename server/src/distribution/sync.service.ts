@@ -5,6 +5,7 @@ import { MASTER_KEY } from '../infra/keys.module';
 import { validateMessage } from '../shared/contracts';
 import { deriveKm, sign } from '../shared/crypto/crypto-v1';
 import { emitEvent } from '../shared/outbox';
+import { OutgoingMessage } from '../shared/outgoing-message';
 import { SNAPSHOT_PARAMETERS } from './snapshot-content';
 import { SnapshotService } from './snapshot.service';
 
@@ -14,14 +15,6 @@ export const OFFLINE_AFTER_SEC = 90;
 export const CLOCK_SKEW_SEC = 60;
 /** A workstation that stays behind is sent the snapshot again at most this often on heartbeats. */
 export const RESEND_SNAPSHOT_MS = 60_000;
-
-/** Something to publish with QoS 1; `signature` goes into the MQTT 5 user property of that name. */
-export interface OutgoingMessage {
-  topic: string;
-  payload: Buffer;
-  signature: string;
-  retain: boolean;
-}
 
 interface Report {
   workstation_id: string;
@@ -188,6 +181,11 @@ export class SyncService {
         `.execute(trx);
         needsDefault = false;
       }
+      // D-041: an account the workstation no longer reports is kept with the admin's settings, but marked as gone.
+      await sql`
+        UPDATE workstation_profiles SET present = (os_username = ANY(${report.profiles}::text[]))
+        WHERE workstation_id = ${id}::uuid AND present <> (os_username = ANY(${report.profiles}::text[]))
+      `.execute(trx);
       if (added.length > 0) {
         await emitEvent(trx, { aggregateType: 'workstation', aggregateId: id, eventType: 'WorkstationProfilesDiscovered', payload: { added } });
       }

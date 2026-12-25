@@ -390,6 +390,11 @@ export function WorkstationDetailPage() {
                     <StatusPill tone={profile.status === 'enabled' ? 'ok' : 'neutral'}>
                       {profile.status === 'enabled' ? 'Bật' : 'Tắt'}
                     </StatusPill>
+                    {!profile.present && (
+                      <div className="mt-0.5">
+                        <StatusPill tone="danger">Không còn trên máy</StatusPill>
+                      </div>
+                    )}
                   </TD>
                   <TD className="text-center">
                     <input

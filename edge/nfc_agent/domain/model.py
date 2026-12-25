@@ -62,11 +62,6 @@ class Profile:
     is_default: bool
     present_locally: bool  # Auto-Discovery saw the account on this machine
 
-    @property
-    def usable(self) -> bool:
-        """INV-018 / D-009: in snapshot (implied by existence here), enabled and really present."""
-        return self.enabled and self.present_locally
-
 
 @dataclass(frozen=True)
 class SnapshotView:

@@ -23,6 +23,8 @@ export interface Profile {
   profile_type: string | null;
   is_default: boolean;
   status: ProfileStatus;
+  /** false: the account is gone from the machine. */
+  present: boolean;
   description: string | null;
   discovered_at: string | null;
   updated_at: string;

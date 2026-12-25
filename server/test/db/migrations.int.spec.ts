@@ -11,6 +11,7 @@ const ALL = [
   '20261111_093100_init_scheduling_and_distribution',
   '20261111_093200_init_operations_and_triggers',
   '20261226_090000_snapshot_build_error',
+  '20261226_140000_late_reports_and_profile_presence',
 ];
 
 d('baseline migrations', () => {
@@ -141,7 +142,7 @@ d('baseline migrations', () => {
       expect(await pgCode(q('DELETE FROM admin_audit_logs'))).toBe('23001');
     });
 
-    it('sessions: active may end; inferred end may become reported once; then immutable', async () => {
+    it('sessions: active may end; an inferred end may be replaced by a report once; then immutable', async () => {
       const ws = await workstation(5);
       const u = await user('SV-TRIG');
       const active = await session(ws, u, false);
@@ -153,6 +154,10 @@ d('baseline migrations', () => {
       await q("UPDATE sessions SET end_source = 'reported', end_reason = 'user_logout' WHERE id = $1", [inferred]);
       expect(await pgCode(q("UPDATE sessions SET end_reason = 'superseded' WHERE id = $1", [inferred]))).toBe('23001');
       expect(await pgCode(q('DELETE FROM sessions WHERE id = $1', [inferred]))).toBe('23001');
+      const lost = await session(ws, u, true, 'inferred');
+      expect(await pgCode(q("UPDATE sessions SET end_reason = 'superseded' WHERE id = $1", [lost]))).toBe('23001');
+      await q("UPDATE sessions SET end_source = 'reconstructed' WHERE id = $1", [lost]);
+      expect(await pgCode(q("UPDATE sessions SET end_source = 'reported' WHERE id = $1", [lost]))).toBe('23001');
     });
   });
 });

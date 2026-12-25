@@ -39,6 +39,7 @@ const mockWorkstationDetail: WorkstationDetail = {
       profile_type: 'local',
       is_default: true,
       status: 'enabled',
+      present: true,
       description: null,
       discovered_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',
@@ -49,6 +50,7 @@ const mockWorkstationDetail: WorkstationDetail = {
       profile_type: 'local',
       is_default: false,
       status: 'enabled',
+      present: true,
       description: null,
       discovered_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',
@@ -59,6 +61,7 @@ const mockWorkstationDetail: WorkstationDetail = {
       profile_type: 'local',
       is_default: false,
       status: 'disabled',
+      present: true,
       description: null,
       discovered_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',
@@ -510,6 +513,7 @@ describe('WorkstationDetailPage', () => {
       ...mockWorkstationDetail,
       flags: ['ingest_rejects', 'security_alert', 'stuck_sync', 'snapshot_build_failed'],
       snapshot_build_error: 'cannot decrypt card',
+      profiles: [{ ...mockWorkstationDetail.profiles[0], present: false }],
     };
 
     const fetchMock = vi.fn().mockImplementation((url: string) => {
@@ -543,5 +547,6 @@ describe('WorkstationDetailPage', () => {
     expect(stuckSpan.tagName.toLowerCase()).toBe('span');
     expect(screen.getByText('Chưa gửi được thay đổi')).toBeInTheDocument();
     expect(screen.getByText('cannot decrypt card')).toBeInTheDocument();
+    expect(screen.getByText('Không còn trên máy')).toBeInTheDocument();
   });
 });

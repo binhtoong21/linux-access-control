@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { getUser, listSessions, listWorkstations } from '../../api/endpoints';
-import type { Session, SessionStatus, User, WorkstationSummary } from '../../api/types';
+import { getUser, listSessions, listWorkstations, listZones } from '../../api/endpoints';
+import type { Session, SessionStatus, User, WorkstationSummary, Zone } from '../../api/types';
 import { endReasonLabel, endSourceNote, sessionStatusLabel } from '../../lib/labels';
 import { formatDateTime } from '../../lib/time';
 import { errorMessage } from '../../lib/errors';
@@ -35,6 +35,7 @@ export function SessionsTab({
   const now = useNow();
 
   const [workstationId, setWorkstationId] = useState(initialWorkstationId || '');
+  const [zoneId, setZoneId] = useState('');
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [userIdFilter, setUserIdFilter] = useState(initialUserId || '');
   const [status, setStatus] = useState<SessionStatus | ''>('');
@@ -45,6 +46,11 @@ export function SessionsTab({
   const { data: workstations } = useQuery<WorkstationSummary[]>({
     queryKey: ['workstations'],
     queryFn: () => listWorkstations(),
+  });
+
+  const { data: zones } = useQuery<Zone[]>({
+    queryKey: ['zones'],
+    queryFn: () => listZones(),
   });
 
   // If initialUserId provided, resolve user details for chip display
@@ -92,6 +98,7 @@ export function SessionsTab({
   // Infinite query for sessions
   const filterParams = {
     workstation_id: workstationId || undefined,
+    zone_id: zoneId || undefined,
     user_id: selectedUser ? selectedUser.id : userIdFilter || undefined,
     status: status || undefined,
     from: toVnIso(fromTime),
@@ -161,7 +168,7 @@ export function SessionsTab({
     <div className="space-y-4">
       {/* Filters Section */}
       <div className="bg-surface p-4 rounded border border-line space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Máy */}
           <Field label="Máy" htmlFor="session-filter-workstation">
             <select
@@ -176,6 +183,25 @@ export function SessionsTab({
               {workstations?.map((ws) => (
                 <option key={ws.id} value={ws.id}>
                   {ws.mqtt_identity} ({ws.hostname})
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          {/* Zone */}
+          <Field label="Zone" htmlFor="session-filter-zone">
+            <select
+              id="session-filter-zone"
+              aria-describedby={fieldDescribedBy('session-filter-zone', {})}
+              aria-label="Chọn zone"
+              value={zoneId}
+              onChange={(e) => setZoneId(e.target.value)}
+              className={`w-full ${selectClass}`}
+            >
+              <option value="">-- Tất cả zone --</option>
+              {zones?.map((z) => (
+                <option key={z.id} value={z.id}>
+                  {z.name}
                 </option>
               ))}
             </select>
@@ -272,6 +298,10 @@ export function SessionsTab({
           </div>
         </div>
       </div>
+
+      {(fromTime || toTime) && (
+        <p className="text-xs text-ink-muted">Gồm mọi phiên đang chạy trong khoảng này, kể cả phiên bắt đầu từ trước.</p>
+      )}
 
       {/* Error display */}
       {isError && (

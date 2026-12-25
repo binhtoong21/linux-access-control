@@ -147,6 +147,15 @@ Admin được tắt profile đang là mặc định, hoặc để máy không c
 Yêu cầu cho Dashboard (M4): profile mặc định là nút chọn một (không bỏ chọn được); tắt profile đang là mặc định phải qua hộp xác nhận nêu rõ hệ quả.
 **Nguồn:** [08-api/api.md](08-api/api.md) "Zone và Máy trạm", FR-007, D-009, D-019.
 
+### D-041: Các sửa nhỏ ở Server và bỏ Last Will (bổ sung D-015, D-026; thay phần LWT của ADR-002)
+
+1. **Kết thúc phiên do Agent dựng lại cũng thay được suy luận.** Sau khi mất điện, Agent báo `reconstructed` (mốc còn sống cuối cùng), chính xác hơn mốc Server suy luận, nhưng trước đây bị trigger từ chối và rơi vào `ingest_rejects`. Nay `reported` và `reconstructed` đều thay `inferred` đúng một lần.
+2. **Lỗi của Server thì không ACK.** Đĩa đầy, deadlock, hết thời gian chờ khóa, thiếu quyền, lược đồ CSDL không khớp mã nguồn không phải lỗi của bản ghi; trước đây một lỗi như vậy có thể đẩy bản ghi đúng vào `ingest_rejects`. Nay cả lô được hoàn tác, Agent gửi lại. Lỗi do chính bản ghi vẫn vào `ingest_rejects` như D-015.
+3. **Profile biến mất khỏi máy được đánh dấu,** không xóa: giữ cấu hình của Admin, `present = false`, bật cờ `missing_profile` nếu có lịch cần nó, tự hết khi máy báo lại.
+4. **Khoảng thời gian ở `/sessions` là "đang dùng trong khoảng đó",** không phải "bắt đầu trong khoảng đó", và có thêm lọc zone. Phiên không lưu zone nên lọc theo zone hiện tại của máy.
+5. **Nhập danh sách** nhận tệp ngăn cách bằng `;` (Excel trên Windows tiếng Việt) và tên cột tiếng Việt quen dùng. Tệp không phải UTF-8 bị từ chối ở Dashboard thay vì nhập tên đã hỏng.
+6. **Bỏ Last Will và topic `status`.** Server chưa bao giờ đăng ký topic này, heartbeat là nguồn sự thật duy nhất (BR-019) và 90 giây là đủ nhanh cho quy mô này.
+
 ### D-040: Hạn tin cậy của dữ liệu trên máy là 7 ngày (sửa giá trị ở ADR-001, D-002)
 
 1. **Vấn đề của 24 giờ:** Server hỏng hoặc bị tắt từ chiều thứ Sáu thì sáng thứ Hai mọi máy đã hết hạn và từ chối mọi thẻ, trong khi người dùng không có mật khẩu. Hạn này hỏng đúng lúc cần quyết định tại máy nhất.

@@ -35,6 +35,8 @@ export interface ProfileView {
   profile_type: string;
   is_default: boolean;
   status: ProfileStatus;
+  /** false: the account is gone from the machine (D-041). */
+  present: boolean;
   description: string | null;
   discovered_at: Date;
   updated_at: Date;
@@ -102,7 +104,7 @@ interface Row {
 const notFound = (): AppError => new AppError('NOT_FOUND', 'Workstation not found');
 const profileNotFound = (): AppError => new AppError('NOT_FOUND', 'Profile not found');
 
-const PROFILE_COLUMNS = ['os_username', 'display_name', 'profile_type', 'is_default', 'status', 'description', 'discovered_at', 'updated_at'] as const;
+const PROFILE_COLUMNS = ['os_username', 'display_name', 'profile_type', 'is_default', 'status', 'present', 'description', 'discovered_at', 'updated_at'] as const;
 
 function toSummary(r: Row): WorkstationSummary {
   const flags: WorkstationFlag[] = [];
@@ -175,7 +177,7 @@ export class WorkstationsService {
             AND (s.valid_to IS NULL OR s.valid_to >= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)
             AND NOT EXISTS (
               SELECT 1 FROM workstation_profiles p
-              WHERE p.workstation_id = w.id AND p.status = 'enabled'
+              WHERE p.workstation_id = w.id AND p.status = 'enabled' AND p.present
                 AND ((s.target_os_username IS NULL AND p.is_default) OR p.os_username = s.target_os_username)
             )
         ) AS missing_profile

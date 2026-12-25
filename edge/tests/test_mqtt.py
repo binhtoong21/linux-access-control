@@ -22,9 +22,6 @@ class FakeClient:
     def tls_set(self, **kw):
         self.calls.append(("tls_set", kw))
 
-    def will_set(self, topic, payload, qos, retain):
-        self.calls.append(("will_set", topic, payload, qos, retain))
-
     def reconnect_delay_set(self, min_delay, max_delay):
         self.calls.append(("reconnect_delay_set", min_delay, max_delay))
 
@@ -70,22 +67,21 @@ OK = SimpleNamespace(is_failure=False)
 REFUSED = SimpleNamespace(is_failure=True)
 
 
-def test_connects_with_mtls_last_will_and_a_persistent_one_hour_session(env):
+def test_connects_with_mtls_and_a_persistent_one_hour_session(env):
     link, fake, _, tmp = env
     link.start()
     names = [c[0] for c in fake.calls]
-    assert names == ["tls_set", "will_set", "reconnect_delay_set", "connect_async", "loop_start"]
+    assert names == ["tls_set", "reconnect_delay_set", "connect_async", "loop_start"]
     assert fake.calls[0][1] == {
         "ca_certs": str(tmp / "ca.pem"),
         "certfile": str(tmp / "client.crt"),
         "keyfile": str(tmp / "client.key"),
     }
-    assert fake.calls[1] == ("will_set", P + "status", link_module.LAST_WILL, 1, True)
-    assert fake.calls[2] == ("reconnect_delay_set", 1, 60)
-    assert fake.calls[3] == ("connect_async", "lab-server", 8883, 60, False, 3600)
+    assert fake.calls[1] == ("reconnect_delay_set", 1, 60)
+    assert fake.calls[2] == ("connect_async", "lab-server", 8883, 60, False, 3600)
 
 
-def test_on_connect_subscribes_and_announces_online_before_reporting(env):
+def test_on_connect_subscribes_before_reporting(env):
     link, fake, events, _ = env
     assert link.publish(SimpleNamespace(topic=P + "hello", payload=b"{}", qos=1, retain=False)) is False
     assert fake.published == []
@@ -93,7 +89,7 @@ def test_on_connect_subscribes_and_announces_online_before_reporting(env):
     assert link.connected
     ((_, calls_at_report),) = events
     assert ("subscribe", [(P + "snapshot", 1), (P + "lease", 1), (P + "command/#", 1)]) in calls_at_report
-    assert fake.published == [(P + "status", link_module.ONLINE, 1, True)]
+    assert fake.published == []
     assert link.publish(SimpleNamespace(topic=P + "hello", payload=b"{}", qos=1, retain=False)) is True
     fake.rc = 4
     assert link.publish(SimpleNamespace(topic=P + "heartbeat", payload=b"{}", qos=0, retain=False)) is False
@@ -145,12 +141,11 @@ def test_a_signed_message_carries_the_signature_user_property(env):
     assert fake.properties[-1] is None
 
 
-def test_stop_says_shutdown_when_connected(env):
+def test_stop_only_disconnects(env):
     link, fake, _, _ = env
     link._handle_connect(fake, None, None, OK, None)
-    fake.published.clear()
     link.stop()
-    assert fake.published == [(P + "status", link_module.SHUTDOWN, 1, True)]
+    assert fake.published == []
     assert [c[0] for c in fake.calls][-2:] == ["disconnect", "loop_stop"]
 
 

@@ -67,7 +67,7 @@ sequenceDiagram
 | EF-5 | Outbox rất lớn (mất mạng lâu) | Đẩy theo lô có tốc độ giới hạn; nếu outbox đầy thì quẹt thẻ bị chặn (swipe-login EF-3). |
 | EF-6 | Mất kết nối giữa lúc đẩy lô | Lô chưa xác nhận giữ nguyên, gửi lại sau; server loại trùng. |
 | EF-7 | Một mục trong lô không áp dụng được (dữ liệu sai, xung đột trạng thái) | Server không từ chối cả lô: mục lỗi được giữ nguyên văn kèm lý do để Admin xem, phần còn lại áp dụng bình thường, lô vẫn được xác nhận. Hàng đợi của máy không bao giờ kẹt vì một mục (XINV-006, D-015). |
-| EF-8 | Báo cáo kết thúc phiên đến sau khi server đã suy luận (quá thời gian chờ Draining) | Báo cáo thật thay kết quả suy luận đúng một lần (`end_source: inferred → reported`); kết quả do Agent báo thì không đổi nữa (INV-007, D-015). |
+| EF-8 | Báo cáo kết thúc phiên đến sau khi server đã suy luận (quá thời gian chờ Draining) | Báo cáo thật thay kết quả suy luận đúng một lần (`end_source: inferred →` `reported` hoặc `reconstructed`, D-041); kết quả do Agent báo thì không đổi nữa (INV-007, D-015). |
 | EF-9 | Server khôi phục từ bản sao lưu cũ, máy đang giữ version lớn hơn | Xem nhánh thứ ba của sơ đồ: server nhảy version lên trên version máy rồi gửi snapshot mới. Không có máy nào bị kẹt ở "từ chối mọi snapshot" (INV-011, D-016). |
 | EF-10 | Server còn giữ phiên `active` cũ của máy (Agent dựng lại `edge.db` mà máy không reboot nên `boot_id` không đổi) | `SessionStarted` mới đến thì server suy luận phiên cũ kết thúc (`abandoned`, `inferred`) rồi ghi phiên mới; báo cáo thật nếu có đến sau vẫn thay được (D-015). |
 
@@ -82,7 +82,7 @@ Khi nối lại, server thấy `boot_id` đổi và (theo XINV-008 cũ) chuyển
 ## Câu hỏi cho 06
 | ADR | Câu hỏi |
 |-----|---------|
-| Giao thức MQTT | Phiên persistent hay clean; Last Will để phát hiện offline nhanh hơn (BR-019 chỉ nói heartbeat); Hello và heartbeat là một hay hai thông điệp; tương quan yêu cầu và phản hồi; QoS; chu kỳ heartbeat; tham số lùi dần |
+| Giao thức MQTT | Phiên persistent hay clean; Hello và heartbeat là một hay hai thông điệp; tương quan yêu cầu và phản hồi; QoS; chu kỳ heartbeat; tham số lùi dần |
 | Giao thức đẩy outbox | Kích thước lô, định dạng xác nhận "đến mục n", giới hạn tốc độ, thứ tự trong cùng một topic |
 | Đồng hồ | Giờ server trong phản hồi gia hạn là nguồn kiểm tra đồng hồ lệch tự nhiên (trả lời câu hỏi "nguồn kiểm tra" ở swipe-login) |
 | Định danh máy | Máy nhân bản từ ảnh đĩa: định danh riêng chỉ cấp lúc đăng ký, không nằm trong ảnh; phát hiện hai máy cùng định danh (broker đá nhau, `boot_id` nhảy liên tục) |

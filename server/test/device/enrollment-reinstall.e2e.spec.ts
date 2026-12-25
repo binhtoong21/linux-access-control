@@ -168,7 +168,7 @@ interface Batch {
     expect((await auditActions(api.pool, ws)).filter((a) => a === 'workstation.disable')).toHaveLength(1);
     const list = await revoked();
     expect(list).toHaveLength(2);
-    expect(list[1]).toEqual({ cert_serial: before.cert_serial, reason: 'disabled' });
+    expect(list).toContainEqual({ cert_serial: before.cert_serial, reason: 'disabled' });
     expect(crlSerials().sort()).toEqual(list.map((r) => r.cert_serial).sort());
     const disabled = await json<{ mqtt_identity: string }[]>(await api.call('GET', '/workstations?status=disabled'), 200);
     expect(disabled.map((w) => w.mqtt_identity)).toEqual(['lab-a-01']);

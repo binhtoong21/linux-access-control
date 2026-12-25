@@ -286,6 +286,7 @@ export function getAuditLog(id: string): Promise<AuditLogDetail> {
 
 export interface ListSessionsFilter {
   workstation_id?: string;
+  zone_id?: string;
   user_id?: string;
   status?: SessionStatus;
   from?: string;
@@ -296,6 +297,7 @@ export interface ListSessionsFilter {
 
 export function listSessions(f?: ListSessionsFilter): Promise<Page<Session>> {
   const params = new URLSearchParams();
+  if (f?.zone_id) params.set('zone_id', f.zone_id);
   if (f?.workstation_id) params.set('workstation_id', f.workstation_id);
   if (f?.user_id) params.set('user_id', f.user_id);
   if (f?.status) params.set('status', f.status);

@@ -22,9 +22,6 @@ KEEPALIVE_SEC = 60
 SESSION_EXPIRY_SEC = 3600  # ADR-002 §3: queued QoS 1 messages survive a short outage, not a night switched off
 RECONNECT_MIN_SEC = 1  # ADR-002 §6
 RECONNECT_MAX_SEC = 60
-ONLINE = b'{"status":"online"}'
-LAST_WILL = b'{"status":"offline","reason":"connection_lost"}'
-SHUTDOWN = b'{"status":"offline","reason":"shutdown"}'
 
 
 def _client(identity: Identity) -> Any:
@@ -55,7 +52,6 @@ class MqttLink:
         client = client_factory(identity)
         # Only the server's CA is trusted and the broker's host name is checked (tls_insecure stays off).
         client.tls_set(ca_certs=str(ca_file), certfile=str(credentials.cert_file), keyfile=str(credentials.key_file))
-        client.will_set(self._prefix + "status", LAST_WILL, qos=1, retain=True)
         client.reconnect_delay_set(min_delay=RECONNECT_MIN_SEC, max_delay=RECONNECT_MAX_SEC)
         client.on_connect = self._handle_connect
         client.on_disconnect = self._handle_disconnect
@@ -79,9 +75,6 @@ class MqttLink:
         self._client.loop_start()  # connects, and reconnects with backoff, on paho's thread
 
     def stop(self) -> None:
-        """Planned shutdown: say so (the Last Will is only for connections that break), then disconnect."""
-        if self._connected:
-            self._client.publish(self._prefix + "status", SHUTDOWN, qos=1, retain=True)
         self._client.disconnect()
         self._client.loop_stop()
 
@@ -109,7 +102,6 @@ class MqttLink:
         # Subscribe before the Hello goes out: the broker handles packets of one connection in order, so the
         # retained snapshot and the answer to the Hello can never be missed.
         client.subscribe([(self._prefix + "snapshot", 1), (self._prefix + "lease", 1), (self._prefix + "command/#", 1)])
-        client.publish(self._prefix + "status", ONLINE, qos=1, retain=True)
         self._on_connected()
 
     def _handle_disconnect(self, client: Any, userdata: Any, flags: Any, reason_code: Any, properties: Any) -> None:

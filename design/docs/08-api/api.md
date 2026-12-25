@@ -80,7 +80,7 @@ UID chỉ đi vào API, không bao giờ được trả ra trong danh sách; ch�
 |---|---|---|---|---|
 | POST | `/imports/roster` | Kiểm tra (mặc định) hoặc áp dụng một tệp CSV user, nhóm, thẻ | `{csv: string, apply?: boolean}` (tối đa 2000 dòng; body JSON tối đa 2 MB) | 200 `ImportResult`; 400 `VALIDATION_ERROR` khi lỗi cả tệp (thiếu cột `external_id`/`full_name`, cột trùng, nháy kép sai, không có dòng, quá 2000 dòng) |
 
-CSV: dòng đầu là tên cột (không phân biệt hoa thường, thứ tự tùy ý) `external_id`, `full_name` (bắt buộc), `email`, `groups` (tên nhóm ngăn bằng `;`), `card_uid` (tùy chọn); cột khác bị bỏ qua và liệt kê trong `ignored_columns`. Chấp nhận BOM UTF-8, CRLF, trường trong `"…"` theo RFC 4180; sau dấu nháy đóng chỉ được có khoảng trắng.
+CSV: dòng đầu là tên cột (không phân biệt hoa thường, thứ tự tùy ý) `external_id`, `full_name` (bắt buộc), `email`, `groups` (tên nhóm ngăn bằng `;`), `card_uid` (tùy chọn); cột khác bị bỏ qua và liệt kê trong `ignored_columns`. Dấu ngăn cách là `,` hoặc `;`, nhận theo dòng tên cột; tên cột tiếng Việt quen dùng cũng nhận được (`MSSV`, `Mã số`, `Họ và tên`, `Nhóm`, `Lớp`, `UID thẻ`…, D-041). Chấp nhận BOM UTF-8, CRLF, trường trong `"…"` theo RFC 4180; sau dấu nháy đóng chỉ được có khoảng trắng.
 
 `ImportResult`: `{applied, summary: {rows, users_created, users_updated, users_unchanged, groups_created: [tên], memberships_added, cards_registered, cards_bound, errors, warnings}, ignored_columns, rows: [{line, external_id, action: create|update|unchanged|error, groups_added: [tên], card: register|bind|unchanged|null, errors: [{code, message}], warnings: [{code, message}]}]}`. Không bao giờ chứa UID.
 
@@ -116,7 +116,7 @@ Quy tắc:
   "flags": ["overdue_session"]
 }
 ```
-`GET /workstations/{id}` trả `WorkstationSummary` thêm `machine_id`, `mac_address`, `key_version`, `cert_expires_at`, `last_apply_error`, `snapshot_build_error` (D-039), `created_at`, `updated_at` và `profiles: Profile[]`. `Profile`: `{os_username, display_name, profile_type, is_default, status, description, discovered_at, updated_at}`.
+`GET /workstations/{id}` trả `WorkstationSummary` thêm `machine_id`, `mac_address`, `key_version`, `cert_expires_at`, `last_apply_error`, `snapshot_build_error` (D-039), `created_at`, `updated_at` và `profiles: Profile[]`. `Profile`: `{os_username, display_name, profile_type, is_default, status, present, description, discovered_at, updated_at}`.
 
 - `zone` là `null` khi máy chưa thuộc zone; `PATCH` với `zone_id: null` gỡ máy khỏi zone, zone không tồn tại trả 400 `VALIDATION_ERROR`. Bảng `workstations` không có cột ghi chú nên `PATCH` chỉ đổi zone.
 - Máy chưa từng kết nối (chưa có dòng trạng thái/đồng bộ) hiện `connectivity: "offline"`, `trust_state: null`, `sync` = `in_sync` ở version 0.
@@ -124,7 +124,7 @@ Quy tắc:
 - Chọn một profile làm mặc định sẽ bỏ mặc định ở profile kia (mỗi máy tối đa một). Tắt profile mặc định hoặc bỏ mặc định không bị chặn; hệ quả hiện qua cờ `missing_profile` (D-022).
 - `PATCH` máy hoặc profile không làm đổi gì trả 200, không ghi nhật ký, không phát event. Vô hiệu hóa máy là `POST /workstations/{id}/disable` (thu hồi chứng chỉ, CRL); không có thao tác xóa máy (D-024.1).
 
-`flags` luôn theo thứ tự liệt kê dưới đây. `missing_profile` bật khi có Schedule đang bật, chưa qua ngày cuối, trỏ tới máy hoặc zone của máy mà profile cần dùng không có hoặc đang tắt trên máy (Schedule không chỉ định `target_os_username` thì xét profile mặc định). `security_alert` xét cảnh báo nhận trong 7 ngày; `ingest_rejects` xét mục chưa đánh dấu đã xem.
+`flags` luôn theo thứ tự liệt kê dưới đây. `missing_profile` bật khi có Schedule đang bật, chưa qua ngày cuối, trỏ tới máy hoặc zone của máy mà profile cần dùng không có, đã biến mất hoặc đang tắt trên máy (Schedule không chỉ định `target_os_username` thì xét profile mặc định). `security_alert` xét cảnh báo nhận trong 7 ngày; `ingest_rejects` xét mục chưa đánh dấu đã xem.
 
 `flags` có thể gồm: `overdue_session` (phiên quá `expires_at` mà chưa báo kết thúc, `session-expiry.md` EF-7), `stuck_sync`, `snapshot_build_failed` (Server không dựng được snapshot mới, máy đang chạy bản cũ, D-039), `apply_error`, `missing_profile` (Schedule yêu cầu profile máy không có, D-009), `ingest_rejects`, `security_alert`.
 
@@ -183,7 +183,7 @@ Lọc `GET /schedules` (FR-022, trả lời "ai được vào đâu"): `workstat
 |---|---|---|---|---|
 | GET | `/audit-logs` | Lọc nhật ký | `?user_id=`, `?workstation_id=`, `?zone_id=`, `?from=`, `?to=`, `?outcome=`, `?reason=`, `?card_uid=` (tra qua blind index), `?card_unowned=true` (thẻ hiện không thuộc về ai, D-038) | 200 trang, sắp theo `occurred_at` giảm dần; **không** chứa UID |
 | GET | `/audit-logs/{id}` | Chi tiết, kèm UID đã giải mã | — | 200 |
-| GET | `/sessions` | Phiên | `?workstation_id=`, `?user_id=`, `?status=`, `?from=`, `?to=` | 200 trang `Session[]` (kèm `end_source`) |
+| GET | `/sessions` | Phiên đang chạy trong khoảng `from`–`to`, kể cả bắt đầu từ trước (D-041) | `?workstation_id=`, `?zone_id=` (zone hiện tại của máy), `?user_id=`, `?status=`, `?from=`, `?to=` | 200 trang `Session[]` (kèm `end_source`) |
 | GET | `/ingest-rejects` | Mục nhật ký không áp dụng được (D-015) | `?workstation_id=`, `?resolved=false` | 200 trang |
 | POST | `/ingest-rejects/{id}/resolve` | Đánh dấu đã xem | `{note?}` | 200 |
 | GET | `/admin-audit-logs` | Nhật ký thao tác Admin (D-020) | `?admin_id=`, `?entity_type=`, `?entity_id=`, `?from=`, `?to=` | 200 trang |

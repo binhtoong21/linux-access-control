@@ -258,6 +258,29 @@ describe('HistoryPage', () => {
     });
   });
 
+  it('filters sessions by zone and says that the range includes sessions already running', async () => {
+    const user = userEvent.setup();
+    const reply = (body: unknown) => Promise.resolve({ ok: true, status: 200, text: async () => JSON.stringify(body) });
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url === '/api/v1/workstations') return reply([mockWorkstation]);
+      if (url === '/api/v1/zones') return reply([mockZone]);
+      if (url.startsWith('/api/v1/sessions')) return reply({ items: [], next_cursor: null });
+      return Promise.reject(new Error(`Unhandled URL: ${url}`));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderHistoryPage(['/history?tab=sessions']);
+    await screen.findByRole('option', { name: mockZone.name });
+    await user.selectOptions(screen.getByLabelText('Chọn zone'), mockZone.id);
+    await user.click(screen.getByRole('button', { name: 'Hôm nay' }));
+    expect(screen.getByText(/kể cả phiên bắt đầu từ trước/)).toBeInTheDocument();
+    await waitFor(() => {
+      const last = fetchMock.mock.calls.map(([u]) => u as string).filter((u) => u.startsWith('/api/v1/sessions')).pop();
+      expect(last).toContain(`zone_id=${mockZone.id}`);
+      expect(last).toContain('from=');
+    });
+  });
+
   it('session end reason labels', async () => {
     const mockSessions: Session[] = [
       {

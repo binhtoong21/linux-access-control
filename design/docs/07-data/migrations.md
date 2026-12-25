@@ -31,6 +31,7 @@
 | 2 | `20261111_093100_init_scheduling_and_distribution` | `schedules` (XOR subject/target + Recurrence checks), `snapshots` (`payload_raw BYTEA`, `hmac_signature`), `sync_states`, `server_outbox` + partial index pending | 2026-11-11 | Applied (dev, 2026-11-13) | ✅ (`DROP TABLE ... CASCADE`) |
 | 3 | `20261111_093200_init_operations_and_triggers` | `workstation_statuses`, `sessions` (CHECK `chk_sessions_lifecycle` + `uq_sessions_active_ws`), `audit_logs`, `ingest_rejects`, `workstation_alerts`, `admin_audit_logs` + Trigger `trg_admin_audit_append_only`, `trg_audit_logs_append_only` (`INV-008`) & `trg_sessions_immutable_terminal` (`INV-007`, cho phép `inferred → reported` một lần) | 2026-11-11 | Applied (dev, 2026-11-13) | ✅ chỉ dev/test (`DROP TRIGGER / TABLE`) |
 | 4 | `20261226_090000_snapshot_build_error` | Cột `sync_states.build_error` (D-039) | 2026-12-26 | Applied (dev) | ✅ (`DROP COLUMN`) |
+| 5 | `20261226_140000_late_reports_and_profile_presence` | Cột `workstation_profiles.present`; trigger phiên nhận thêm `reconstructed` (D-041) | 2026-12-26 | Applied (dev) | ✅ (`DROP COLUMN`, trigger cũ) |
 
 ### 2.2. Edge Agent (SQLite 3 WAL — `/var/lib/nfc-agent/edge.db`)
 | `user_version` | Migration Script | Nội dung Lược đồ & Chỉ mục | Rollback / Khôi phục |

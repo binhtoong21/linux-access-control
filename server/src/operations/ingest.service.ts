@@ -1,10 +1,10 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { sql } from 'kysely';
-import { OutgoingMessage } from '../distribution/sync.service';
 import { Db, KYSELY } from '../infra/database/database.module';
 import { MASTER_KEY } from '../infra/keys.module';
 import { deriveKm, normalizeUid, sign, verify } from '../shared/crypto/crypto-v1';
 import { UidVault } from '../shared/crypto/uid-vault';
+import { OutgoingMessage } from '../shared/outgoing-message';
 
 export interface IngestResult {
   /** The signed ACK to publish; null when the batch could not be trusted at all. */
@@ -28,6 +28,17 @@ type Outcome = 'applied' | 'duplicate';
 
 /** A record the server understood but will not apply; its message becomes ingest_rejects.error. */
 class Unusable extends Error {}
+
+/**
+ * SQLSTATE classes that say nothing about the record (connection, read-only, deadlock, disk or memory full, lock timeout,
+ * shutdown, I/O; also privileges and a schema that does not match this server): the batch is not acknowledged and the
+ * workstation sends it again. Values always travel as parameters, so a record cannot cause one of these by itself.
+ */
+const NOT_THE_RECORD = /^(08|0A|25|28|40|42|53|55|57|58)/;
+const isServerFault = (err: unknown): boolean => {
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && code.length === 5 && NOT_THE_RECORD.test(code);
+};
 
 const NOTHING: IngestResult = { ack: null, applied: 0, duplicates: 0, rejected: 0 };
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -125,6 +136,7 @@ export class IngestService {
           if (outcome === 'applied') counts.applied += 1;
           else counts.duplicates += 1;
         } catch (err) {
+          if (isServerFault(err)) throw err;
           // Anything else the database refuses (bad uuid, unknown enum value, missing user) is a rejected record too.
           await sql`ROLLBACK TO SAVEPOINT outbox_record`.execute(trx);
           await this.reject(trx, workstation.id, record, err instanceof Error ? err.message : String(err));

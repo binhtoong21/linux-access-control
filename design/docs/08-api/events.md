@@ -27,7 +27,6 @@
 | Hello | `lab/workstation/{ws}/hello` | Edge → Server | 1 / không | — | 3.1 |
 | Heartbeat | `lab/workstation/{ws}/heartbeat` | Edge → Server | 0 / không | — | 3.2 |
 | Outbox batch | `lab/workstation/{ws}/outbox` | Edge → Server | 1 / không | `outbox` (D-030) | 3.3 |
-| Status / LWT | `lab/workstation/{ws}/status` | Edge (broker thay mặt khi đứt) → Server | 1 / **có** | — | 3.4 |
 | Snapshot | `lab/workstation/{ws}/snapshot` | Server → Edge | 1 / **có** | `snapshot` | 4.1 |
 | Lease | `lab/workstation/{ws}/lease` | Server → Edge | 1 / không | `lease` | 4.2 |
 | Outbox ACK | `lab/workstation/{ws}/command/ack` | Server → Edge | 1 / không | `ack` | 4.3 |
@@ -189,12 +188,12 @@ Quy tắc: `card_uid = null` khi không đọc được UID (`error`); `user`, `
 ```
 `kind` ∈ `snapshot_signature_invalid`, `edge_db_recovered`, `key_version_mismatch`, `teardown_failed_stuck_resource` (ADR-008: phiên cũ không dọn được sau 5s). Tên `security_alert` giữ cho gọn; thực chất là "cảnh báo từ máy cần Admin xem".
 
-**Chi tiết hiện thực (D-026):** lô chỉ bị bỏ qua, không ACK, khi chính lô không tin được (thiếu hoặc sai chữ ký `outbox-v1`, không phải JSON, thiếu `batch_id`, thiếu `to_seq`/`records`, `workstation_id` khác định danh trên topic, máy lạ); mọi trường hợp khác đều ACK tới `to_seq`. Mục trùng: `entry_id` đã có (audit, cảnh báo), phiên đã có theo `session_id` hoặc `decision_entry_id`, `session_ended` cho phiên đã có kết thúc `reported`. Mục lỗi (loại lạ, sai kiểu, vi phạm ràng buộc CSDL, `session_ended` cho phiên Server không biết) vào `ingest_rejects` đúng một lần dù lô được gửi lại. `session_started` đóng phiên `active` cũ của máy thành `abandoned` / `os_session_lost` / `inferred`, `ended_at = max(started_at cũ, started_at mới)`.
+**Chi tiết hiện thực (D-026):** lô chỉ bị bỏ qua, không ACK, khi chính lô không tin được (thiếu hoặc sai chữ ký `outbox-v1`, không phải JSON, thiếu `batch_id`, thiếu `to_seq`/`records`, `workstation_id` khác định danh trên topic, máy lạ); mọi trường hợp khác đều ACK tới `to_seq`. Mục trùng: `entry_id` đã có (audit, cảnh báo), phiên đã có theo `session_id` hoặc `decision_entry_id`, `session_ended` cho phiên đã có kết thúc `reported` hoặc `reconstructed`. Mục lỗi (loại lạ, sai kiểu, vi phạm ràng buộc CSDL, `session_ended` cho phiên Server không biết) vào `ingest_rejects` đúng một lần dù lô được gửi lại. `session_started` đóng phiên `active` cũ của máy thành `abandoned` / `os_session_lost` / `inferred`, `ended_at = max(started_at cũ, started_at mới)`.
 
-**Xử lý phía Server (D-015):** mỗi mục áp dụng trong một savepoint riêng; mục trùng `entry_id` bỏ qua; mục không áp dụng được vào `ingest_rejects`; lô luôn được ACK đến `to_seq`. `session_ended` thay kết quả suy luận đúng một lần; `session_started` khi máy còn phiên `active` cũ thì phiên cũ được suy luận kết thúc trước.
+**Xử lý phía Server (D-015):** mỗi mục áp dụng trong một savepoint riêng; mục trùng `entry_id` bỏ qua; mục không áp dụng được vào `ingest_rejects`; lô luôn được ACK đến `to_seq`, trừ khi lỗi nằm ở Server (CSDL lỗi tạm thời, lược đồ không khớp): cả lô hoàn tác, không ACK, Agent gửi lại (D-041). `session_ended` thay kết quả suy luận đúng một lần; `session_started` khi máy còn phiên `active` cũ thì phiên cũ được suy luận kết thúc trước.
 
-### 3.4. Status / LWT
-Agent publish `{"status":"online"}` (retained) sau Hello; broker publish Last Will `{"status":"offline","reason":"connection_lost"}` khi kết nối đứt. Chỉ là gợi ý rút ngắn thời gian phát hiện; heartbeat vẫn là nguồn sự thật (BR-019).
+### 3.4. Status / LWT (đã bỏ, D-041)
+Agent trước D-041 còn gửi topic `status` (retained) và Last Will; Server không đăng ký, broker không còn cấp quyền ghi.
 
 ---
 

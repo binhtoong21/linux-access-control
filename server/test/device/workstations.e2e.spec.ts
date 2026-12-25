@@ -156,6 +156,15 @@ interface Detail extends Summary {
       ['student', true, 'enabled'],
     ]);
     expect((await json<Detail>(await api.call('GET', `/workstations/${ws2}`), 200)).last_apply_error).toBe('schema_invalid');
+
+    // D-041: the default account disappeared from the machine, so the enabled schedule cannot open a session there.
+    const setPresent = (value: boolean) =>
+      api.pool.query("UPDATE workstation_profiles SET present = $2 WHERE workstation_id = $1 AND os_username = 'student'", [ws1, value]);
+    await setPresent(false);
+    const gone = await json<Detail>(await api.call('GET', `/workstations/${ws1}`), 200);
+    expect(gone.flags).toEqual(['overdue_session', 'missing_profile']);
+    expect(gone.profiles).toEqual([expect.objectContaining({ os_username: 'exam', present: true }), expect.objectContaining({ os_username: 'student', present: false })]);
+    await setPresent(true);
   });
 
   it('moves a workstation between zones and emits WorkstationZoneChanged only on a real change', async () => {

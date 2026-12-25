@@ -27,8 +27,11 @@ export interface AuditFilter extends PageArgs, TimeRange {
   /** true: only swipes of cards that belong to nobody right now (what an admin can still register). */
   cardUnowned?: boolean;
 }
+/** The range selects sessions that were running at some moment in it, not only those that started in it. */
 export interface SessionFilter extends PageArgs, TimeRange {
   workstationId?: string;
+  /** Where the workstation is now: a session does not store the zone. */
+  zoneId?: string;
   userId?: string;
   status?: string;
 }
@@ -212,7 +215,9 @@ export class HistoryService {
       eq('s.workstation_id', f.workstationId),
       eq('s.user_id', f.userId),
       eq('s.status', f.status, 'text'),
-      ...range('s.started_at', f),
+      eq('w.zone_id', f.zoneId),
+      f.from === undefined ? null : sql`(s.ended_at IS NULL OR s.ended_at > ${f.from}::timestamptz)`,
+      f.to === undefined ? null : sql`s.started_at < ${f.to}::timestamptz`,
       after(f.cursor, 's.started_at', 's.id', 'uuid'),
     ];
     const rows = (

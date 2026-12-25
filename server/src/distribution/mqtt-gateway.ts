@@ -4,11 +4,12 @@ import { readFileSync } from 'node:fs';
 import { APP_CONFIG, AppConfig } from '../config';
 import { IngestService } from '../operations/ingest.service';
 import { SessionInferenceService } from '../operations/session-inference.service';
+import { OutgoingMessage } from '../shared/outgoing-message';
 import { OutboxWorker } from './outbox-worker';
 import { ReconcileResult } from './snapshot.service';
-import { OutgoingMessage, SyncService } from './sync.service';
+import { SyncService } from './sync.service';
 
-/** Topics the server reads (ADR-002 §1). `status` (LWT) is only a hint and not used: the heartbeat decides (BR-019). */
+/** Topics the server reads (ADR-002 §1). The heartbeat alone decides online/offline (BR-019). */
 export const SUBSCRIPTIONS = ['lab/workstation/+/hello', 'lab/workstation/+/heartbeat', 'lab/workstation/+/outbox'];
 const TOPIC = /^lab\/workstation\/([A-Za-z0-9_-]{3,64})\/(hello|heartbeat|outbox)$/;
 const OFFLINE_CHECK_MS = 30_000;
