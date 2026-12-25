@@ -29,6 +29,7 @@ const mockWorkstationDetail: WorkstationDetail = {
   key_version: 2,
   cert_expires_at: '2027-11-18T10:30:00Z',
   last_apply_error: null,
+  snapshot_build_error: null,
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-11-18T10:30:00Z',
   profiles: [
@@ -451,7 +452,7 @@ describe('WorkstationDetailPage', () => {
     ).toBeInTheDocument();
     expect(
       within(dialog).getByText(
-        'Máy bị thu hồi chứng chỉ ngay. Máy vẫn cho quẹt thẻ đến khi hết hạn tin cậy (tối đa 24 giờ). Không thể bật lại, trừ khi cài lại và duyệt lại.',
+        'Máy bị thu hồi chứng chỉ ngay. Máy vẫn cho quẹt thẻ đến khi hết hạn tin cậy (tối đa 7 ngày). Không thể bật lại, trừ khi cài lại và duyệt lại.',
       ),
     ).toBeInTheDocument();
 
@@ -507,7 +508,8 @@ describe('WorkstationDetailPage', () => {
   it('renders ingest_rejects and security_alert flag badges as links to /issues?workstation_id={id}', async () => {
     const detailWithFlags: WorkstationDetail = {
       ...mockWorkstationDetail,
-      flags: ['ingest_rejects', 'security_alert', 'stuck_sync'],
+      flags: ['ingest_rejects', 'security_alert', 'stuck_sync', 'snapshot_build_failed'],
+      snapshot_build_error: 'cannot decrypt card',
     };
 
     const fetchMock = vi.fn().mockImplementation((url: string) => {
@@ -539,5 +541,7 @@ describe('WorkstationDetailPage', () => {
 
     const stuckSpan = screen.getByText('Kẹt đồng bộ');
     expect(stuckSpan.tagName.toLowerCase()).toBe('span');
+    expect(screen.getByText('Chưa gửi được thay đổi')).toBeInTheDocument();
+    expect(screen.getByText('cannot decrypt card')).toBeInTheDocument();
   });
 });

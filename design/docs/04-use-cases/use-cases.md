@@ -75,7 +75,7 @@ flowchart LR
 
 **Hậu điều kiện:** đúng một bản ghi nhật ký; không có phiên mới.
 
-**Notes:** `unknown_card` dùng chung cho thẻ lạ thật và thẻ mới đăng ký chưa đồng bộ, vì PC không phân biệt được. Màn hình có thể thêm gợi ý chung kiểu "thẻ chưa có trong dữ liệu máy này"; đó là quyết định UI.
+**Notes:** `unknown_card` dùng chung cho thẻ lạ, thẻ mới đăng ký chưa đồng bộ và thẻ của người không có lịch ở máy này, vì PC không phân biệt được. Màn hình chỉ nói thẻ không dùng được trên máy này; Server bổ sung chủ thẻ vào nhật ký (D-038).
 
 **Truy vết:** FR-003, 010, 011, 070; BR-002, 003, 006; CR-001.
 

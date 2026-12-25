@@ -6,7 +6,7 @@
 |-------|-------|
 | **Status** | Accepted |
 | **Date** | 2026-10-16 |
-| **Deciders** | Bình. Đã chốt: `D = 24h`; tin RTC sau khi khởi động lại lúc offline nếu `local_time >= floor` (D-018) |
+| **Deciders** | Bình. Đã chốt: `D = 7 ngày` (D-040, trước đó 24h); tin RTC sau khi khởi động lại lúc offline nếu `local_time >= floor` (D-018) |
 | **Supersedes** | Không |
 
 ## Context
@@ -107,7 +107,7 @@ Chọn **Option 4** với hai quyết định con **gia hạn qua phản hồi h
 7. **Lease chỉ chặn lần quẹt mới.** Phiên đang chạy không bị ảnh hưởng (BR-006) và kết thúc theo hạn riêng (BR-009). Thu hồi không buộc đăng xuất (BR-010).
 8. **Đường dự phòng độc lập với lease** (BR-004).
 
-Tham số (đã chốt giá trị mặc định tại [Bảng Tham Số](../../11-operations/deployment.md#bảng-tham-số)), theo thứ tự ưu tiên: `D` (gợi ý bắt đầu từ 24 giờ, cân giữa thời gian server được phép sập và cửa sổ thu hồi trên máy offline), dung sai mốc sàn đồng hồ `CLOCK_FLOOR_TOLERANCE` (60s), ngưỡng cảnh báo lệch đồng hồ `CLOCK_SKEW_WARN_THRESHOLD` (60s), chu kỳ heartbeat và số lần bỏ lỡ.
+Tham số (đã chốt giá trị mặc định tại [Bảng Tham Số](../../11-operations/deployment.md#bảng-tham-số)), theo thứ tự ưu tiên: `D` = 7 ngày (cân giữa thời gian server được phép sập và cửa sổ thu hồi trên máy offline; bảng kịch bản ở D-040), dung sai mốc sàn đồng hồ `CLOCK_FLOOR_TOLERANCE` (60s), ngưỡng cảnh báo lệch đồng hồ `CLOCK_SKEW_WARN_THRESHOLD` (60s), chu kỳ heartbeat và số lần bỏ lỡ.
 
 ## Consequences
 
@@ -129,6 +129,6 @@ Tham số (đã chốt giá trị mặc định tại [Bảng Tham Số](../../1
 ### Risks
 
 - **Đồng hồ chạy tới khi offline sau reboot** không bị phát hiện: người có quyền chỉnh BIOS có thể vào ca sớm hơn, chỉ trong phạm vi quyền sẵn có trong snapshot và trước `trusted_until`. Giảm thiểu: khuyến nghị đặt mật khẩu BIOS (11-operations); tùy chọn cờ `clock_anomaly` khi nạp nhật ký (`occurred_at` ở tương lai so với `received_at`, hoặc không đơn điệu theo `outbox_seq`).
-- **Chọn `D` sai:** quá ngắn thì server sập là thẻ ngừng dùng được; quá dài thì thu hồi chậm. Cần xin ý kiến thầy trước khi chốt.
+- **Chọn `D` sai:** quá ngắn thì server sập là thẻ ngừng dùng được; quá dài thì thu hồi chậm. Đã chọn 7 ngày vì 24 giờ không qua nổi một cuối tuần (D-040).
 - **Phản hồi gia hạn giả hoặc phát lại** (broker bị chiếm) kéo dài lease. Đã xử lý: lease ký HMAC theo `K_m` (ADR-003) và phải nhắc lại `lease_nonce` vừa gửi (D-018). Ghi chú cũ: TLS và ACL theo máy (ADR-002); việc ký snapshot và phản hồi xét ở ADR-003.
 - **Lỗi reconcile hoặc SyncState** làm máy tụt phiên bản vĩnh viễn nên không bao giờ được gia hạn. Giảm thiểu: trạng thái `Stuck` và `last_apply_error` trong heartbeat hiện lên dashboard.

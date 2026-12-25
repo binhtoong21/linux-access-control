@@ -218,7 +218,12 @@ export class SyncService {
       if (last !== undefined && this.nowMs() - last < RESEND_SNAPSHOT_MS) return [];
     }
     // Issues the first version, a version for changed content, or one above what the workstation holds (D-016).
-    await this.snapshots.reconcile(workstation.id);
+    try {
+      await this.snapshots.reconcile(workstation.id);
+    } catch (err) {
+      // Recorded as build_error; the newest snapshot that could be built is still better than no answer (D-039).
+      this.logger.error(`snapshot of ${identity} failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
     const message = await this.snapshotMessage(workstation.id);
     if (!message) return [];
     this.resentAt.set(identity, this.nowMs());

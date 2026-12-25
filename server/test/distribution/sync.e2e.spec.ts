@@ -144,7 +144,7 @@ const NONCE = '7f3a9c1e5b2d4f60a8e1c3b5d7f90214';
       workstation_id: 'lab-a-01',
       desired_version: 1,
       server_time: clock / 1000,
-      lease_duration_sec: 86400,
+      lease_duration_sec: 604800,
       nonce,
     });
     expect(await status()).toMatchObject({ connectivity: 'online', trust_state: 'Fresh', last_apply_error: null, reconcile_state: 'Idle' });

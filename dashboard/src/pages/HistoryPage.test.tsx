@@ -118,7 +118,7 @@ describe('HistoryPage', () => {
       }
       if (url.startsWith('/api/v1/audit-logs')) {
         const page: Page<AuditLog> = {
-          items: [normalLog, lateLog],
+          items: [normalLog, lateLog, { ...lateLog, id: 'log-owned', entry_id: 'e-3', received_at: lateLog.occurred_at, user: { id: 'u-9', external_id: 'SV09', full_name: 'Trần Thị B' } }],
           next_cursor: null,
         };
         return Promise.resolve({
@@ -139,7 +139,10 @@ describe('HistoryPage', () => {
     expect(screen.getByText('student01')).toBeInTheDocument();
     expect(screen.getByText('SV01 — Nguyễn Văn A')).toBeInTheDocument();
 
-    expect(screen.getByText('Từ chối')).toBeInTheDocument();
+    expect(screen.getAllByText('Từ chối')).toHaveLength(2);
+    // A registered card the machine does not know: the owner is shown and there is nothing to register.
+    expect(screen.getByText('SV09 — Trần Thị B')).toBeInTheDocument();
+    expect(screen.getByText('Không có trong danh sách của máy này')).toBeInTheDocument();
     expect(screen.getByText('Thẻ chưa đăng ký')).toBeInTheDocument();
     expect(screen.getByText('Đăng ký thẻ này')).toBeInTheDocument();
 

@@ -13,9 +13,11 @@ export function outcomeLabel(outcome: string): string {
   }
 }
 
-export function reasonLabel(reason: string, detail?: unknown): string {
+export function reasonLabel(reason: string, detail?: unknown, hasOwner = false): string {
   switch (reason) {
     case 'unknown_card':
+      // The machine only knows the people scheduled on it; the server adds the owner of any other registered card.
+      if (hasOwner) return 'Không có trong danh sách của máy này';
       return 'Thẻ chưa đăng ký';
     case 'card_disabled':
       return 'Thẻ bị khóa';

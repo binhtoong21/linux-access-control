@@ -250,6 +250,7 @@ export function bindCard(id: string, user_id: string): Promise<Card> {
 }
 
 export interface ListAuditLogsFilter {
+  card_unowned?: boolean;
   reason?: string;
   outcome?: string;
   user_id?: string;
@@ -270,6 +271,7 @@ export function listAuditLogs(f?: ListAuditLogsFilter): Promise<Page<AuditLog>> 
   if (f?.workstation_id) params.set('workstation_id', f.workstation_id);
   if (f?.zone_id) params.set('zone_id', f.zone_id);
   if (f?.card_uid) params.set('card_uid', f.card_uid);
+  if (f?.card_unowned) params.set('card_unowned', 'true');
   if (f?.from) params.set('from', f.from);
   if (f?.to) params.set('to', f.to);
   if (f?.cursor) params.set('cursor', f.cursor);

@@ -163,7 +163,7 @@ Mọi mục có chung khung:
 
 Trường tùy chọn `session_extension` chỉ có khi `detail = extended`: `{"session_id": "a3c1f0d2-...", "previous_expires_at": 1793055600, "expires_at": 1793059200}`. Server kéo dài `sessions.expires_at` của đúng phiên đó trên đúng máy đó, chỉ khi hạn mới muộn hơn; bản ghi trùng hay đến muộn không làm gì.
 
-Quy tắc: `card_uid = null` khi không đọc được UID (`error`); `user`, `card` là `null` khi chưa tra được (`unknown_card`, `data_stale`, `error`). Ảnh chụp máy (`workstation_snapshot`: hostname, zone) do Server điền lúc nhận từ dữ liệu của chính nó.
+Quy tắc: `card_uid = null` khi không đọc được UID (`error`); `user`, `card` là `null` khi chưa tra được (`unknown_card`, `data_stale`, `error`). Với `unknown_card`, Server điền `user`, `card` lúc nhận nếu thẻ đã đăng ký và không thay đổi từ sau lần quẹt (D-038). Ảnh chụp máy (`workstation_snapshot`: hostname, zone) do Server điền lúc nhận từ dữ liệu của chính nó.
 
 **`session_started`** (FR-063) → `sessions`
 ```json
@@ -319,7 +319,7 @@ Payload mang đủ dữ liệu để worker tìm máy bị ảnh hưởng cả k
 - `WorkstationProfileConfigured`: `{os_username, before, after}`, `before`/`after` chỉ gồm `status` và/hoặc `is_default` đã đổi.
 - Thao tác không làm đổi dữ liệu (PATCH cùng giá trị, bật lịch đang bật) không phát event.
 
-**Worker (D-023):** một vòng lặp trong tiến trình Server, nhịp 2s (cửa sổ gộp). Mỗi nhịp nhận các event `pending` bằng `FOR UPDATE SKIP LOCKED`; có event thì reconcile **mọi máy `enrolled`** rồi đánh dấu `processed` (MVP chưa dùng payload để thu hẹp tập máy). Ngoài ra reconcile toàn bộ lúc khởi động và mỗi giờ (EF-4). Lỗi CSDL giữa chừng: event vẫn `pending`, thử lại ở nhịp sau. Một máy không dựng được snapshot (quá 1 MB, không giải mã được UID) không chặn máy khác: event vẫn được đánh dấu `processed`, lỗi ghi log và hiện ở `/system/health` (`snapshot_build_failed`) cho tới lần reconcile thành công. `SNAPSHOT_WORKER=off` tắt vòng lặp. Publish snapshot qua MQTT thuộc M3; thu hồi chứng chỉ không đi qua outbox (D-024.2).
+**Worker (D-023):** một vòng lặp trong tiến trình Server, nhịp 2s (cửa sổ gộp). Mỗi nhịp nhận các event `pending` bằng `FOR UPDATE SKIP LOCKED`; có event thì reconcile **mọi máy `enrolled`** rồi đánh dấu `processed` (MVP chưa dùng payload để thu hẹp tập máy). Ngoài ra reconcile toàn bộ lúc khởi động và mỗi giờ (EF-4), hoặc mỗi phút khi còn máy dựng lỗi (D-039). Lỗi CSDL giữa chừng: event vẫn `pending`, thử lại ở nhịp sau. Một máy không dựng được snapshot (quá 1 MB, không giải mã được UID) không chặn máy khác: event vẫn được đánh dấu `processed`, lỗi ghi log và hiện ở `/system/health` (`snapshot_build_failed`) cho tới lần reconcile thành công. `SNAPSHOT_WORKER=off` tắt vòng lặp. Publish snapshot qua MQTT thuộc M3; thu hồi chứng chỉ không đi qua outbox (D-024.2).
 
 Khung bản ghi `server_outbox`:
 ```json

@@ -1,7 +1,7 @@
 import type { WorkstationSummary } from '../api/types';
 
 // Must match the server's lease duration (SNAPSHOT_PARAMETERS.lease_duration_sec)
-export const LEASE_HOURS = 24;
+export const LEASE_HOURS = 7 * 24;
 
 export function formatTime(iso: string | Date | number, withSeconds = false): string {
   const date = typeof iso === 'string' || typeof iso === 'number' ? new Date(iso) : iso;

@@ -99,7 +99,7 @@ Quy tắc:
 | GET | `/workstations` | Danh sách cho Dashboard | `?zone_id=`, `?status=`, `?connectivity=`, `?sync=in_sync\|pending\|stuck` | 200 `WorkstationSummary[]` |
 | GET | `/workstations/{id}` | Chi tiết | — | 200 (xem dưới) |
 | PATCH | `/workstations/{id}` | Đổi zone, ghi chú | `{zone_id?}` | 200 |
-| POST | `/workstations/{id}/disable` | Vô hiệu hóa máy: thu hồi chứng chỉ, sinh lại CRL, khởi động lại broker (D-014) | `{confirm: true}` | 200 (chi tiết máy, `status: "disabled"`); gọi lại là no-op; máy cũ vẫn cho quẹt tới khi lease hết (≤ 24h). Không có thao tác xóa máy: `disabled` là trạng thái cuối, máy chỉ hoạt động lại qua đăng ký lại + duyệt cài lại (D-024) |
+| POST | `/workstations/{id}/disable` | Vô hiệu hóa máy: thu hồi chứng chỉ, sinh lại CRL, khởi động lại broker (D-014) | `{confirm: true}` | 200 (chi tiết máy, `status: "disabled"`); gọi lại là no-op; máy cũ vẫn cho quẹt tới khi lease hết (≤ 7 ngày). Không có thao tác xóa máy: `disabled` là trạng thái cuối, máy chỉ hoạt động lại qua đăng ký lại + duyệt cài lại (D-024) |
 | GET | `/workstations/{id}/profiles` | Danh mục profile máy báo lên | — | 200 `Profile[]` |
 | PATCH | `/workstations/{id}/profiles/{os_username}` | Bật/tắt, chọn mặc định | `{status?, is_default?}` | 200 |
 
@@ -116,7 +116,7 @@ Quy tắc:
   "flags": ["overdue_session"]
 }
 ```
-`GET /workstations/{id}` trả `WorkstationSummary` thêm `machine_id`, `mac_address`, `key_version`, `cert_expires_at`, `last_apply_error`, `created_at`, `updated_at` và `profiles: Profile[]`. `Profile`: `{os_username, display_name, profile_type, is_default, status, description, discovered_at, updated_at}`.
+`GET /workstations/{id}` trả `WorkstationSummary` thêm `machine_id`, `mac_address`, `key_version`, `cert_expires_at`, `last_apply_error`, `snapshot_build_error` (D-039), `created_at`, `updated_at` và `profiles: Profile[]`. `Profile`: `{os_username, display_name, profile_type, is_default, status, description, discovered_at, updated_at}`.
 
 - `zone` là `null` khi máy chưa thuộc zone; `PATCH` với `zone_id: null` gỡ máy khỏi zone, zone không tồn tại trả 400 `VALIDATION_ERROR`. Bảng `workstations` không có cột ghi chú nên `PATCH` chỉ đổi zone.
 - Máy chưa từng kết nối (chưa có dòng trạng thái/đồng bộ) hiện `connectivity: "offline"`, `trust_state: null`, `sync` = `in_sync` ở version 0.
@@ -124,9 +124,9 @@ Quy tắc:
 - Chọn một profile làm mặc định sẽ bỏ mặc định ở profile kia (mỗi máy tối đa một). Tắt profile mặc định hoặc bỏ mặc định không bị chặn; hệ quả hiện qua cờ `missing_profile` (D-022).
 - `PATCH` máy hoặc profile không làm đổi gì trả 200, không ghi nhật ký, không phát event. Vô hiệu hóa máy là `POST /workstations/{id}/disable` (thu hồi chứng chỉ, CRL); không có thao tác xóa máy (D-024.1).
 
-`flags` luôn theo thứ tự liệt kê dưới đây. `missing_profile` bật khi có Schedule đang bật trỏ tới máy hoặc zone của máy mà profile cần dùng không có hoặc đang tắt trên máy (Schedule không chỉ định `target_os_username` thì xét profile mặc định). `security_alert` xét cảnh báo nhận trong 7 ngày; `ingest_rejects` xét mục chưa đánh dấu đã xem.
+`flags` luôn theo thứ tự liệt kê dưới đây. `missing_profile` bật khi có Schedule đang bật, chưa qua ngày cuối, trỏ tới máy hoặc zone của máy mà profile cần dùng không có hoặc đang tắt trên máy (Schedule không chỉ định `target_os_username` thì xét profile mặc định). `security_alert` xét cảnh báo nhận trong 7 ngày; `ingest_rejects` xét mục chưa đánh dấu đã xem.
 
-`flags` có thể gồm: `overdue_session` (phiên quá `expires_at` mà chưa báo kết thúc, `session-expiry.md` EF-7), `stuck_sync`, `apply_error`, `missing_profile` (Schedule yêu cầu profile máy không có, D-009), `ingest_rejects`, `security_alert`.
+`flags` có thể gồm: `overdue_session` (phiên quá `expires_at` mà chưa báo kết thúc, `session-expiry.md` EF-7), `stuck_sync`, `snapshot_build_failed` (Server không dựng được snapshot mới, máy đang chạy bản cũ, D-039), `apply_error`, `missing_profile` (Schedule yêu cầu profile máy không có, D-009), `ingest_rejects`, `security_alert`.
 
 ### Đăng ký máy: phía Admin (FR-040, D-014)
 | Method | Path | Mô tả | Request | Response |
@@ -181,7 +181,7 @@ Lọc `GET /schedules` (FR-022, trả lời "ai được vào đâu"): `workstat
 ### Nhật ký, Phiên, Cảnh báo (FR-072, FR-062)
 | Method | Path | Mô tả | Request | Response |
 |---|---|---|---|---|
-| GET | `/audit-logs` | Lọc nhật ký | `?user_id=`, `?workstation_id=`, `?zone_id=`, `?from=`, `?to=`, `?outcome=`, `?reason=`, `?card_uid=` (tra qua blind index) | 200 trang, sắp theo `occurred_at` giảm dần; **không** chứa UID |
+| GET | `/audit-logs` | Lọc nhật ký | `?user_id=`, `?workstation_id=`, `?zone_id=`, `?from=`, `?to=`, `?outcome=`, `?reason=`, `?card_uid=` (tra qua blind index), `?card_unowned=true` (thẻ hiện không thuộc về ai, D-038) | 200 trang, sắp theo `occurred_at` giảm dần; **không** chứa UID |
 | GET | `/audit-logs/{id}` | Chi tiết, kèm UID đã giải mã | — | 200 |
 | GET | `/sessions` | Phiên | `?workstation_id=`, `?user_id=`, `?status=`, `?from=`, `?to=` | 200 trang `Session[]` (kèm `end_source`) |
 | GET | `/ingest-rejects` | Mục nhật ký không áp dụng được (D-015) | `?workstation_id=`, `?resolved=false` | 200 trang |

@@ -183,6 +183,9 @@ export class IngestService {
       hostname: w.hostname,
       zone: w.zone_id === null ? null : { id: w.zone_id, name: w.zone_name },
     };
+    const owner = p.reason === 'unknown_card' && !isObject(p.user) && uidIndex !== null ? await this.ownerOf(db, uidIndex, occurredAt) : null;
+    const user = isObject(p.user) ? p.user : (owner?.user ?? null);
+    const card = isObject(p.card) ? p.card : (owner?.card ?? null);
     const inserted = (
       await sql<{ id: string }>`
         INSERT INTO audit_logs
@@ -194,7 +197,7 @@ export class IngestService {
            ${optionalText(p.detail, 'detail')},
            ${uid?.ciphertext ?? null}, ${uid?.iv ?? null}, ${uid?.authTag ?? null}, ${uid?.keyId ?? null}, ${uidIndex},
            ${optionalText(p.reader_raw, 'reader_raw')},
-           ${isObject(p.user) ? JSON.stringify(p.user) : null}::jsonb, ${isObject(p.card) ? JSON.stringify(p.card) : null}::jsonb,
+           ${user && JSON.stringify(user)}::jsonb, ${card && JSON.stringify(card)}::jsonb,
            ${JSON.stringify(workstationSnapshot)}::jsonb, ${optionalText(p.target_os_username, 'target_os_username')},
            ${Number.isInteger(p.data_version) ? (p.data_version as number) : null}::bigint,
            ${schedules === null ? null : sql`string_to_array(${schedules.join(',')}, ',')::uuid[]`})
@@ -214,6 +217,23 @@ export class IngestService {
       `.execute(db);
     }
     return 'applied';
+  }
+
+  /**
+   * D-038: a workstation only knows the people scheduled on it, so it calls every other card unknown. The server knows
+   * whose card it is and adds the owner. A card changed after the swipe is left out: its owner then is not known.
+   */
+  private async ownerOf(db: Db, uidIndex: string, occurredAt: number): Promise<{ user: Json; card: Json } | null> {
+    const row = (
+      await sql<{ id: string; status: string; user_id: string; external_id: string; full_name: string }>`
+        SELECT c.id, c.status, u.id AS user_id, u.external_id, u.full_name
+        FROM cards c JOIN users u ON u.id = c.owner_id
+        WHERE c.uid_index = ${uidIndex} AND c.updated_at <= to_timestamp(${occurredAt}::double precision)
+      `.execute(db)
+    ).rows[0];
+    return row
+      ? { user: { id: row.user_id, external_id: row.external_id, full_name: row.full_name }, card: { id: row.id, status: row.status } }
+      : null;
   }
 
   /** D-015.3: a new session of a workstation means its previous one ended without the server hearing of it. */

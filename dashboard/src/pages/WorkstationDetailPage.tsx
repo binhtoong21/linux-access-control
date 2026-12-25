@@ -33,6 +33,7 @@ import {
 const FLAG_LABELS: Record<WorkstationFlag, string> = {
   overdue_session: 'Quá giờ',
   stuck_sync: 'Kẹt đồng bộ',
+  snapshot_build_failed: 'Chưa gửi được thay đổi',
   apply_error: 'Lỗi áp snapshot',
   missing_profile: 'Thiếu profile',
   ingest_rejects: 'Nhật ký lỗi',
@@ -310,6 +311,16 @@ export function WorkstationDetailPage() {
               </dd>
             </div>
 
+            {workstation.snapshot_build_error && (
+              <div>
+                <dt className="text-xs font-medium text-ink-muted">Server không tạo được dữ liệu mới cho máy</dt>
+                <dd className="text-sm mt-0.5">
+                  <span className="text-danger font-medium">{workstation.snapshot_build_error}</span>
+                  <p className="text-ink-muted">Máy vẫn chạy theo dữ liệu cũ, nên thay đổi về thẻ và lịch chưa có hiệu lực. Server thử lại mỗi phút.</p>
+                </dd>
+              </div>
+            )}
+
             <div>
               <dt className="text-xs font-medium text-ink-muted">Cảnh báo</dt>
               <dd className="text-sm mt-0.5">
@@ -447,7 +458,7 @@ export function WorkstationDetailPage() {
       <ConfirmDialog
         open={disableDialogOpen}
         title={`Vô hiệu hóa máy ${workstation.mqtt_identity}?`}
-        message="Máy bị thu hồi chứng chỉ ngay. Máy vẫn cho quẹt thẻ đến khi hết hạn tin cậy (tối đa 24 giờ). Không thể bật lại, trừ khi cài lại và duyệt lại."
+        message="Máy bị thu hồi chứng chỉ ngay. Máy vẫn cho quẹt thẻ đến khi hết hạn tin cậy (tối đa 7 ngày). Không thể bật lại, trừ khi cài lại và duyệt lại."
         confirmLabel="Vô hiệu hóa"
         tone="danger"
         requireText={workstation.mqtt_identity}

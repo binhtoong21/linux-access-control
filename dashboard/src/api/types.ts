@@ -7,6 +7,7 @@ export interface Admin {
 export type WorkstationFlag =
   | 'overdue_session'
   | 'stuck_sync'
+  | 'snapshot_build_failed'
   | 'apply_error'
   | 'missing_profile'
   | 'ingest_rejects'
@@ -69,6 +70,7 @@ export type WorkstationDetail = WorkstationSummary & {
   key_version: number;
   cert_expires_at: string | null;
   last_apply_error: string | null;
+  snapshot_build_error: string | null;
   created_at: string;
   updated_at: string;
   profiles: Profile[];

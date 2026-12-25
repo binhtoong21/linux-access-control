@@ -9,6 +9,8 @@ import { ReconcileResult, SnapshotService } from './snapshot.service';
 export const TICK_MS = 2_000;
 /** Safety net for XINV-005: a full reconcile at startup and then every hour, whatever the outbox says. */
 export const FULL_RECONCILE_MS = 60 * 60 * 1000;
+/** D-039: while a snapshot cannot be built, try again this often instead of waiting for the next event. */
+export const RETRY_FAILED_MS = 60_000;
 const CLAIM_LIMIT = 1000;
 
 export interface OutboxRun {
@@ -69,7 +71,8 @@ export class OutboxWorker implements OnApplicationBootstrap, OnApplicationShutdo
   }
 
   private async cycle(): Promise<void> {
-    if (Date.now() - this.lastFullAt >= FULL_RECONCILE_MS) await this.reconcileNow();
+    const every = this.failing.length > 0 ? RETRY_FAILED_MS : FULL_RECONCILE_MS;
+    if (Date.now() - this.lastFullAt >= every) await this.reconcileNow();
     await this.runOnce();
   }
 

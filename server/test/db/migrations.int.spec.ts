@@ -10,6 +10,7 @@ const ALL = [
   '20261111_093000_init_identity_and_device',
   '20261111_093100_init_scheduling_and_distribution',
   '20261111_093200_init_operations_and_triggers',
+  '20261226_090000_snapshot_build_error',
 ];
 
 d('baseline migrations', () => {
@@ -60,7 +61,7 @@ d('baseline migrations', () => {
   it('applies all migrations once, rolls them back and re-applies cleanly', async () => {
     expect(await migrateUp(pool, DIR)).toEqual(ALL);
     expect(await migrateUp(pool, DIR)).toEqual([]);
-    expect(await migrateDown(pool, DIR, 3)).toEqual([...ALL].reverse());
+    expect(await migrateDown(pool, DIR, ALL.length)).toEqual([...ALL].reverse());
     expect((await q("SELECT to_regclass('public.users') AS t")).rows[0].t).toBeNull();
     expect(await migrateUp(pool, DIR)).toEqual(ALL);
     expect(await migrationStatus(pool, DIR)).toEqual({ applied: ALL, pending: [] });

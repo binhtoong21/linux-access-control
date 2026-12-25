@@ -10,7 +10,7 @@ import { PkiService } from './pki.service';
 export type WorkstationStatus = 'enrolled' | 'disabled';
 export type Connectivity = 'online' | 'offline';
 export type SyncState = 'in_sync' | 'pending' | 'stuck';
-export type WorkstationFlag = 'overdue_session' | 'stuck_sync' | 'apply_error' | 'missing_profile' | 'ingest_rejects' | 'security_alert';
+export type WorkstationFlag = 'overdue_session' | 'stuck_sync' | 'snapshot_build_failed' | 'apply_error' | 'missing_profile' | 'ingest_rejects' | 'security_alert';
 
 export const PROFILE_NAME_PATTERN = /^[a-z_][a-z0-9_-]{0,31}$/;
 
@@ -46,6 +46,8 @@ export interface WorkstationDetail extends WorkstationSummary {
   key_version: number;
   cert_expires_at: Date | null;
   last_apply_error: string | null;
+  /** Why the server could not build the newest snapshot of this workstation; null when it could. */
+  snapshot_build_error: string | null;
   created_at: Date;
   updated_at: Date;
   profiles: ProfileView[];
@@ -84,6 +86,7 @@ interface Row {
   last_apply_error: string | null;
   desired_version: number;
   acked_version: number;
+  snapshot_build_error: string | null;
   behind: boolean;
   stuck: boolean;
   session_started_at: Date | null;
@@ -105,6 +108,7 @@ function toSummary(r: Row): WorkstationSummary {
   const flags: WorkstationFlag[] = [];
   if (r.overdue_session) flags.push('overdue_session');
   if (r.stuck) flags.push('stuck_sync');
+  if (r.snapshot_build_error !== null) flags.push('snapshot_build_failed');
   if (r.last_apply_error !== null) flags.push('apply_error');
   if (r.missing_profile) flags.push('missing_profile');
   if (r.has_ingest_rejects) flags.push('ingest_rejects');
@@ -156,6 +160,7 @@ export class WorkstationsService {
         coalesce(st.connectivity, 'offline') AS connectivity, st.last_heartbeat_at, st.trust_state,
         coalesce(st.clock_skew_detected, false) AS clock_skew_detected, st.last_apply_error,
         coalesce(sy.desired_version, 0)::int AS desired_version, coalesce(sy.acked_version, 0)::int AS acked_version,
+        CASE WHEN w.status = 'enrolled' THEN sy.build_error END AS snapshot_build_error,
         coalesce(sy.acked_version < sy.desired_version, false) AS behind,
         coalesce(sy.acked_version < sy.desired_version AND st.connectivity = 'online'
                  AND sy.desired_updated_at < now() - interval '10 minutes', false) AS stuck,
@@ -167,6 +172,7 @@ export class WorkstationsService {
         EXISTS (
           SELECT 1 FROM schedules s
           WHERE s.status = 'enabled' AND (s.target_workstation_id = w.id OR s.target_zone_id = w.zone_id)
+            AND (s.valid_to IS NULL OR s.valid_to >= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)
             AND NOT EXISTS (
               SELECT 1 FROM workstation_profiles p
               WHERE p.workstation_id = w.id AND p.status = 'enabled'
@@ -202,6 +208,7 @@ export class WorkstationsService {
       key_version: row.key_version,
       cert_expires_at: row.cert_expires_at,
       last_apply_error: row.last_apply_error,
+      snapshot_build_error: row.snapshot_build_error,
       created_at: row.created_at,
       updated_at: row.updated_at,
       profiles: await this.profilesOf(db, id),
@@ -239,7 +246,7 @@ export class WorkstationsService {
 
   /**
    * D-014.5/.6: revokes the workstation's certificate. It keeps accepting cards from its local snapshot until its lease
-   * runs out (at most 24h); it comes back only by re-enrolling and being approved as a reinstall.
+   * runs out (at most 7 days); it comes back only by re-enrolling and being approved as a reinstall.
    */
   async disable(id: string, actorId: string): Promise<WorkstationDetail> {
     const changed = await this.db.transaction().execute(async (trx) => {

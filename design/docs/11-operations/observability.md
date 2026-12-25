@@ -12,6 +12,7 @@ Hiển thị trên Dashboard (`GET /workstations`, `GET /system/health`), không
 | Máy chưa đồng bộ | `acked_version < desired_version` | `Stuck` > 10 phút khi online | Cờ `stuck_sync` |
 | Trạng thái tin cậy | `trust_state` từ heartbeat | `Expired`, `ClockInvalid` | Cờ theo máy |
 | Lệch đồng hồ | `clock_skew_detected` | `true` | Cờ theo máy |
+| Lỗi dựng snapshot | `sync_states.build_error` | khác `null` | Cờ `snapshot_build_failed`, lý do ở chi tiết máy (D-039) |
 | Lỗi nạp snapshot | `last_apply_error` | khác `null` | Cờ `apply_error` |
 | Outbox tồn ở máy | `pending_outbox_count` trong Hello (Server chưa lưu, để M4) | > 1.000 | Chi tiết máy |
 | Phiên quá hạn chưa kết thúc | `sessions.status = 'active'` và `now > expires_at + 10 phút` | Có | Cờ `overdue_session` |

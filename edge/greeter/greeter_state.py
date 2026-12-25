@@ -45,7 +45,7 @@ def _misconfigured(reason: str) -> Screen:
 
 
 DENIED = {  # reason codes of CR-001 (ADR-005 §3)
-    "unknown_card": _danger("Thẻ chưa được đăng ký trên máy này", "Liên hệ người quản lý để đăng ký thẻ"),
+    "unknown_card": _danger("Thẻ không dùng được trên máy này", "Xem lại lịch và vị trí máy, hoặc hỏi người quản lý"),
     "card_disabled": _danger("Thẻ đã bị khóa", "Liên hệ người quản lý nếu bạn cần mở lại"),
     "user_inactive": _danger("Tài khoản đang tạm khóa", "Liên hệ người quản lý để được hỗ trợ"),
     "no_schedule": _danger("Bạn chưa có lịch dùng máy này", "Xem lại lịch hoặc hỏi người quản lý"),
