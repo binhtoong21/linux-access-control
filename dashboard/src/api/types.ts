@@ -78,6 +78,16 @@ export type WorkstationDetail = WorkstationSummary & {
   profiles: Profile[];
 };
 
+export interface SystemHealth {
+  status: 'ok' | 'degraded';
+  version: string;
+  db: 'ok' | 'down';
+  mqtt: 'ok' | 'down' | 'disabled';
+  outbox_backlog: number | null;
+  crl_next_update: string | null;
+  warnings: string[];
+}
+
 export interface Page<T> {
   items: T[];
   next_cursor: string | null;

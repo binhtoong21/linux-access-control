@@ -22,7 +22,7 @@ export function LoginPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   if (admin) {
-    return <Navigate to="/workstations" replace />;
+    return <Navigate to="/" replace />;
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -33,7 +33,7 @@ export function LoginPage() {
     try {
       await login(username, password);
       const state = location.state as { from?: { pathname?: string } } | null;
-      const from = state?.from?.pathname || '/workstations';
+      const from = state?.from?.pathname || '/';
       navigate(from, { replace: true });
     } catch (err: unknown) {
       if (err instanceof ApiError) {

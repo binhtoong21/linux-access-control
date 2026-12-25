@@ -12,6 +12,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     heading: 'Vận hành',
     items: [
+      { label: 'Tổng quan', to: '/' },
       { label: 'Máy trạm', to: '/workstations' },
       { label: 'Sự cố', to: '/issues' },
       { label: 'Lịch sử', to: '/history' },
@@ -152,6 +153,7 @@ export function Layout() {
                   <NavLink
                     key={item.to}
                     to={item.to}
+                    end={item.to === '/'}
                     onClick={() => setMobileOpen(false)}
                     className={({ isActive }) =>
                       `flex items-center h-8 pl-5 pr-3 text-sm transition-colors border-l-2 ${

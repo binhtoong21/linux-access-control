@@ -144,7 +144,7 @@ describe('Layout component', () => {
     await user.click(menuBtn);
     expect(screen.getByTestId('sidebar-backdrop')).toBeInTheDocument();
     // Focus moves into the overlay and the page behind it is inert
-    expect(screen.getByRole('link', { name: 'Máy trạm' })).toHaveFocus();
+    expect(screen.getByRole('link', { name: 'Tổng quan' })).toHaveFocus();
     expect(screen.getByRole('main')).toHaveAttribute('inert');
     // Shift+Tab from the first item wraps to the last focusable element of the sidebar
     await user.keyboard('{Shift>}{Tab}{/Shift}');

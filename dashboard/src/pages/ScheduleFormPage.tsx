@@ -9,7 +9,7 @@ import {
   Notice,
   PageHeader,
 } from '../components/ui';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createSchedule,
@@ -23,49 +23,53 @@ import {
 import type { DayOfWeek, Schedule, ScheduleInput } from '../api/types';
 import { ApiError } from '../api/client';
 import { DAYS, isValidOsUsername, isValidTime, todayLocal } from '../lib/schedule';
+import { dayOfWeek, isDate } from '../lib/week';
 import { errorMessage } from '../lib/errors';
 import { UserPicker } from '../components/UserPicker';
 
 interface ScheduleFormProps {
-  initialSchedule?: Schedule;
+  /** What the form starts with: the edited schedule, a copy, or only the slot picked in the week view. */
+  initial?: Partial<Schedule>;
   scheduleId?: string;
 }
 
-function ScheduleForm({ initialSchedule, scheduleId }: ScheduleFormProps) {
+function ScheduleForm({ initial, scheduleId }: ScheduleFormProps) {
   const isEdit = Boolean(scheduleId);
   const navigate = useNavigate();
+  // The week view passes its own address so that saving or cancelling returns to the same week.
+  const back = (useLocation().state as { back?: string } | null)?.back ?? '/schedules';
   const queryClient = useQueryClient();
 
-  const [name, setName] = useState(initialSchedule?.name ?? '');
+  const [name, setName] = useState(initial?.name ?? '');
 
   const [subjectType, setSubjectType] = useState<'group' | 'user'>(
-    initialSchedule?.subject.type ?? 'group',
+    initial?.subject?.type ?? 'group',
   );
-  const [subjectId, setSubjectId] = useState(initialSchedule?.subject.id ?? '');
-  const [subjectName, setSubjectName] = useState(initialSchedule?.subject.name ?? '');
+  const [subjectId, setSubjectId] = useState(initial?.subject?.id ?? '');
+  const [subjectName, setSubjectName] = useState(initial?.subject?.name ?? '');
   const [subjectExternalId, setSubjectExternalId] = useState(
-    initialSchedule?.subject.external_id ?? '',
+    initial?.subject?.external_id ?? '',
   );
 
   const [targetType, setTargetType] = useState<'zone' | 'workstation'>(
-    initialSchedule?.target.type ?? 'zone',
+    initial?.target?.type ?? 'zone',
   );
-  const [targetId, setTargetId] = useState(initialSchedule?.target.id ?? '');
+  const [targetId, setTargetId] = useState(initial?.target?.id ?? '');
 
   const [daysOfWeek, setDaysOfWeek] = useState<DayOfWeek[]>(
-    initialSchedule?.days_of_week ?? [],
+    initial?.days_of_week ?? [],
   );
 
-  const [startTime, setStartTime] = useState(initialSchedule?.start_time ?? '');
-  const [endTime, setEndTime] = useState(initialSchedule?.end_time ?? '');
+  const [startTime, setStartTime] = useState(initial?.start_time ?? '');
+  const [endTime, setEndTime] = useState(initial?.end_time ?? '');
 
   const [validFrom, setValidFrom] = useState(
-    initialSchedule?.valid_from ?? todayLocal(),
+    initial?.valid_from ?? todayLocal(),
   );
-  const [validTo, setValidTo] = useState(initialSchedule?.valid_to ?? '');
+  const [validTo, setValidTo] = useState(initial?.valid_to ?? '');
 
   const [targetOsUsername, setTargetOsUsername] = useState(
-    initialSchedule?.target_os_username ?? '',
+    initial?.target_os_username ?? '',
   );
 
   const [isSaving, setIsSaving] = useState(false);
@@ -90,12 +94,9 @@ function ScheduleForm({ initialSchedule, scheduleId }: ScheduleFormProps) {
     queryFn: () => listWorkstations(),
   });
 
-  // Local Validation
+  // Local validation. What is still empty is listed next to the save button, not marked as an error.
+  const missing: string[] = [];
   const localErrors: {
-    name?: string;
-    subject?: string;
-    target?: string;
-    days_of_week?: string;
     start_time?: string;
     end_time?: string;
     valid_to?: string;
@@ -103,29 +104,29 @@ function ScheduleForm({ initialSchedule, scheduleId }: ScheduleFormProps) {
   } = {};
 
   if (!name.trim()) {
-    localErrors.name = 'Tên không được để trống';
+    missing.push('tên');
   }
 
   if (!subjectId) {
-    localErrors.subject = 'Vui lòng chọn đối tượng';
+    missing.push('ai được vào');
   }
 
   if (!targetId) {
-    localErrors.target = 'Vui lòng chọn phạm vi áp dụng';
+    missing.push('ở đâu');
   }
 
   if (daysOfWeek.length === 0) {
-    localErrors.days_of_week = 'Chọn ít nhất một ngày trong tuần';
+    missing.push('ngày trong tuần');
   }
 
   if (!startTime.trim()) {
-    localErrors.start_time = 'Giờ bắt đầu không được để trống';
+    missing.push('giờ bắt đầu');
   } else if (!isValidTime(startTime.trim())) {
     localErrors.start_time = 'Giờ bắt đầu không hợp lệ (HH:MM)';
   }
 
   if (!endTime.trim()) {
-    localErrors.end_time = 'Giờ kết thúc không được để trống';
+    missing.push('giờ kết thúc');
   } else if (!isValidTime(endTime.trim())) {
     localErrors.end_time = 'Giờ kết thúc không hợp lệ (HH:MM hoặc 24:00)';
   }
@@ -147,7 +148,7 @@ function ScheduleForm({ initialSchedule, scheduleId }: ScheduleFormProps) {
       'Profile chỉ gồm chữ thường, số, gạch dưới, gạch ngang (bắt đầu bằng chữ hoặc gạch dưới, tối đa 32 ký tự)';
   }
 
-  const isLocallyValid = Object.keys(localErrors).length === 0;
+  const isLocallyValid = missing.length === 0 && Object.keys(localErrors).length === 0;
 
   const currentInput: ScheduleInput | null = isLocallyValid
     ? {
@@ -279,7 +280,7 @@ function ScheduleForm({ initialSchedule, scheduleId }: ScheduleFormProps) {
       }
       await queryClient.invalidateQueries({ queryKey: ['schedules'] });
       setWarningInput(null);
-      navigate('/schedules');
+      navigate(back);
     } catch (err) {
       setPageError(errorMessage(err));
       if (err instanceof ApiError && Array.isArray(err.details)) {
@@ -307,7 +308,7 @@ function ScheduleForm({ initialSchedule, scheduleId }: ScheduleFormProps) {
 
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
-      <Link to="/schedules" className="text-sm text-accent hover:underline">← Danh sách lịch</Link>
+      <Link to={back} className="text-sm text-accent hover:underline">← {back === '/schedules' ? 'Danh sách lịch' : 'Lịch tuần'}</Link>
       <PageHeader title={isEdit ? 'Sửa lịch' : 'Thêm lịch mới'} />
       {pageError && warningInput === null && <Notice tone="danger">{pageError}</Notice>}
       <form
@@ -556,11 +557,12 @@ function ScheduleForm({ initialSchedule, scheduleId }: ScheduleFormProps) {
         )}
 
         {/* Bottom Actions */}
-        <div className="flex justify-end space-x-3 pt-4 border-t border-line">
+        <div className="flex items-center justify-end space-x-3 pt-4 border-t border-line">
+          {missing.length > 0 && <p className="mr-auto text-sm text-ink-muted">Còn thiếu: {missing.join(', ')}.</p>}
           <Button
             variant="secondary"
             type="button"
-            onClick={() => navigate('/schedules')}
+            onClick={() => navigate(back)}
           >
             Hủy
           </Button>
@@ -585,9 +587,36 @@ function ScheduleForm({ initialSchedule, scheduleId }: ScheduleFormProps) {
   );
 }
 
+/** `/schedules/new` understands: copy + date (one-off copy), or zone_id, date, start, end (a slot of the week view). */
+function initialFrom(params: URLSearchParams, copied: Schedule | undefined): Partial<Schedule> {
+  const date = isDate(params.get('date')) ? params.get('date')! : null;
+  if (copied) {
+    return {
+      ...copied,
+      name: `${copied.name} (buổi bù)`,
+      ...(date ? { valid_from: date, valid_to: date, days_of_week: [dayOfWeek(date)] } : {}),
+    };
+  }
+  const initial: Partial<Schedule> = {};
+  const zoneId = params.get('zone_id');
+  if (zoneId) initial.target = { type: 'zone', id: zoneId, name: '' };
+  if (date) {
+    const today = todayLocal();
+    initial.days_of_week = [dayOfWeek(date)];
+    initial.valid_from = date > today ? date : today;
+  }
+  for (const [key, field] of [['start', 'start_time'], ['end', 'end_time']] as const) {
+    const time = params.get(key);
+    if (time && isValidTime(time)) initial[field] = time;
+  }
+  return initial;
+}
+
 export function ScheduleFormPage() {
   const { id } = useParams<{ id: string }>();
   const isEdit = Boolean(id);
+  const [params] = useSearchParams();
+  const sourceId = id ?? params.get('copy') ?? undefined;
 
   const {
     data: schedule,
@@ -595,16 +624,16 @@ export function ScheduleFormPage() {
     isError,
     error,
   } = useQuery({
-    queryKey: ['schedules', id],
-    queryFn: () => getSchedule(id!),
-    enabled: isEdit,
+    queryKey: ['schedules', sourceId],
+    queryFn: () => getSchedule(sourceId!),
+    enabled: Boolean(sourceId),
   });
 
-  if (isEdit && isLoading) {
+  if (sourceId && isLoading) {
     return <Notice tone="info">Đang tải…</Notice>;
   }
 
-  if (isEdit && isError) {
+  if (sourceId && isError) {
     return (
       <div className="space-y-4">
         <Link to="/schedules" className="text-sm text-accent hover:underline">
@@ -615,5 +644,5 @@ export function ScheduleFormPage() {
     );
   }
 
-  return <ScheduleForm initialSchedule={schedule} scheduleId={id} />;
+  return <ScheduleForm initial={isEdit ? schedule : initialFrom(params, schedule)} scheduleId={id} />;
 }

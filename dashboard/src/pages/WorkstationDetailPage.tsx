@@ -9,7 +9,8 @@ import {
   updateWorkstationZone,
 } from '../api/endpoints';
 import { ApiError } from '../api/client';
-import type { Profile, ProfileStatus, WorkstationFlag } from '../api/types';
+import type { Profile, ProfileStatus } from '../api/types';
+import { FLAG_LABELS } from '../lib/labels';
 import { errorMessage } from '../lib/errors';
 import { formatAgo, formatDateTime, readiness } from '../lib/time';
 import { useNow } from '../lib/useNow';
@@ -29,16 +30,6 @@ import {
   THead,
   TR,
 } from '../components/ui';
-
-const FLAG_LABELS: Record<WorkstationFlag, string> = {
-  overdue_session: 'Quá giờ',
-  stuck_sync: 'Kẹt đồng bộ',
-  snapshot_build_failed: 'Chưa gửi được thay đổi',
-  apply_error: 'Lỗi áp snapshot',
-  missing_profile: 'Thiếu profile',
-  ingest_rejects: 'Nhật ký lỗi',
-  security_alert: 'Cảnh báo an ninh',
-};
 
 export function WorkstationDetailPage() {
   const { id } = useParams<{ id: string }>();

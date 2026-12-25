@@ -52,6 +52,14 @@ All text tokens exceed WCAG AA contrast (>= 4.5:1) against both `canvas` (#F6F7F
 - `Dialog`: Accessible modal dialog with focus trapping, focus restoration, overlay, and Escape handler.
 - `ConfirmDialog`: Two-step modal for destructive actions. In-flight double-click guard and inline error display.
 - `EmptyState`: Clean placeholder with title, description, and action button. No illustrations.
+- `WeekGrid`: One room, one week. Hours 7-18, extended only when a schedule needs it. Overlapping schedules share the column. Disabled schedules are dashed and say so in text.
+
+### Overview page
+- Order: system notices, what needs action, then one block per room. No charts, no totals beyond the one-line description.
+- A machine tile states its situation in words (name of the user, `Trống`, `Offline`, `Không nhận thẻ`). Color only repeats it.
+
+### Forms
+- A field that is still empty is not an error: list what is missing next to the save button. Red is for values that are wrong.
 
 ## 7. Confirmation Rules
 - Every destructive or irreversible action requires `ConfirmDialog`.

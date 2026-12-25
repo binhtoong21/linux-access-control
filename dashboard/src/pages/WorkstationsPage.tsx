@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { listWorkstations, type WorkstationFilter } from '../api/endpoints';
-import type { WorkstationFlag } from '../api/types';
+import { listWorkstations, listZones, type WorkstationFilter } from '../api/endpoints';
+import { FLAG_LABELS } from '../lib/labels';
 import { formatAgo, formatTime, readiness, type ReadinessState } from '../lib/time';
 import { useNow } from '../lib/useNow';
 import {
@@ -10,6 +10,7 @@ import {
   EmptyRow,
   Notice,
   PageHeader,
+  selectClass,
   StatusPill,
   Table,
   TD,
@@ -17,16 +18,6 @@ import {
   THead,
   TR,
 } from '../components/ui';
-
-const FLAG_LABELS: Record<WorkstationFlag, string> = {
-  overdue_session: 'Quá giờ',
-  stuck_sync: 'Kẹt đồng bộ',
-  snapshot_build_failed: 'Chưa gửi được thay đổi',
-  apply_error: 'Lỗi áp snapshot',
-  missing_profile: 'Thiếu profile',
-  ingest_rejects: 'Nhật ký lỗi',
-  security_alert: 'Cảnh báo an ninh',
-};
 
 export function ReadinessBadge({ state }: { state: ReadinessState }) {
   switch (state) {
@@ -70,7 +61,10 @@ export function ReadinessBadge({ state }: { state: ReadinessState }) {
 
 export function WorkstationsPage() {
   const [connectivityFilter, setConnectivityFilter] = useState<'all' | 'online' | 'offline'>('all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const zoneId = searchParams.get('zone_id') ?? '';
   const now = useNow();
+  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: listZones });
 
   const filter = useMemo<WorkstationFilter | undefined>(() => {
     if (connectivityFilter === 'all') return undefined;
@@ -82,6 +76,7 @@ export function WorkstationsPage() {
     queryFn: () => listWorkstations(filter),
     refetchInterval: 5000,
   });
+  const shown = data?.filter((ws) => !zoneId || (zoneId === 'none' ? ws.zone === null : ws.zone?.id === zoneId));
 
   return (
     <div className="space-y-6">
@@ -90,6 +85,20 @@ export function WorkstationsPage() {
         description="Trạng thái các máy trạm, cập nhật mỗi 5 giây."
         actions={
           <div className="flex items-center gap-1">
+            <select
+              aria-label="Lọc theo zone"
+              value={zoneId}
+              onChange={(e) => setSearchParams(e.target.value ? { zone_id: e.target.value } : {}, { replace: true })}
+              className={`mr-2 ${selectClass}`}
+            >
+              <option value="">Mọi zone</option>
+              {zones?.map((z) => (
+                <option key={z.id} value={z.id}>
+                  {z.name}
+                </option>
+              ))}
+              <option value="none">Chưa xếp zone</option>
+            </select>
             <Button
               variant={connectivityFilter === 'all' ? 'primary' : 'secondary'}
               size="sm"
@@ -129,7 +138,7 @@ export function WorkstationsPage() {
         </Notice>
       )}
 
-      {!isLoading && data && (
+      {!isLoading && shown && (
         <Table>
           <THead>
             <TR>
@@ -143,10 +152,10 @@ export function WorkstationsPage() {
             </TR>
           </THead>
           <tbody>
-            {data.length === 0 ? (
-              <EmptyRow colSpan={7}>Chưa có máy nào</EmptyRow>
+            {shown.length === 0 ? (
+              <EmptyRow colSpan={7}>{zoneId || connectivityFilter !== 'all' ? 'Không có máy nào khớp bộ lọc' : 'Chưa có máy nào'}</EmptyRow>
             ) : (
-              data.map((ws) => (
+              shown.map((ws) => (
                 <TR key={ws.id} interactive>
                   <TD>
                     <Link
