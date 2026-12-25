@@ -34,6 +34,7 @@ import type {
   ScheduleInput,
   ScheduleStatus,
   ScheduleValidationResult,
+  SystemHealth,
   ValidateScheduleInput,
 } from './types';
 
@@ -51,6 +52,10 @@ export function logout(): Promise<void> {
 
 export function me(): Promise<Admin> {
   return api<Admin>('GET', '/auth/me');
+}
+
+export function getHealth(): Promise<SystemHealth> {
+  return api<SystemHealth>('GET', '/system/health');
 }
 
 export function listWorkstations(filter?: WorkstationFilter): Promise<WorkstationSummary[]> {

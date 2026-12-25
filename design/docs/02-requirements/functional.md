@@ -67,7 +67,7 @@
 |----|---------|----------|-------|-------|
 | FR-060 | PC gửi heartbeat định kỳ qua MQTT | Must | MVP | Kèm phiên bản dữ liệu (FR-054) và định danh lần khởi động |
 | FR-061 | Server đánh dấu offline khi quá số lần heartbeat liên tiếp bị bỏ lỡ | Must | MVP | BR-019 |
-| FR-062 | Dashboard hiển thị máy online/offline và ai đang dùng | Must | MVP | "Đang dùng" suy ra từ phiên đang mở (FR-063) |
+| FR-062 | Dashboard hiển thị máy online/offline và ai đang dùng, theo từng zone, kèm các việc cần xử lý | Must | MVP | "Đang dùng" suy ra từ phiên đang mở (FR-063) |
 | FR-063 | PC báo mở và đóng phiên cho server | Must | MVP | PC đã có kết nối MQTT sẵn; chi phí gửi thêm sự kiện phiên rất thấp; cần thiết để dashboard hiển thị "ai đang dùng" (FR-062) và phục vụ audit |
 
 ## Module 07: Audit

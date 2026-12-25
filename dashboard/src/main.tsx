@@ -6,6 +6,7 @@ import { AuthProvider } from './auth/AuthProvider';
 import { RequireAuth } from './auth/RequireAuth';
 import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
+import { OverviewPage } from './pages/OverviewPage';
 import { WorkstationsPage } from './pages/WorkstationsPage';
 import { WorkstationDetailPage } from './pages/WorkstationDetailPage';
 import { UsersPage } from './pages/UsersPage';
@@ -63,8 +64,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
               <Route path="/groups/:id" element={<GroupDetailPage />} />
               <Route path="/cards" element={<CardsPage />} />
               <Route path="/import" element={<ImportPage />} />
-              <Route path="/" element={<Navigate to="/workstations" replace />} />
-              <Route path="*" element={<Navigate to="/workstations" replace />} />
+              <Route path="/" element={<OverviewPage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
         </BrowserRouter>

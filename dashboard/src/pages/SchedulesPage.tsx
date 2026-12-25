@@ -15,7 +15,7 @@ import {
   TR,
   TD,
 } from '../components/ui';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   deleteSchedule,
@@ -30,8 +30,46 @@ import type { Schedule, ScheduleStatus, User } from '../api/types';
 import { formatDays, formatValidity } from '../lib/schedule';
 import { errorMessage } from '../lib/errors';
 import { UserPicker } from '../components/UserPicker';
+import { ScheduleWeek } from './schedules/ScheduleWeek';
+
+const VIEWS = [
+  { key: 'list', label: 'Danh sách' },
+  { key: 'week', label: 'Lịch tuần' },
+] as const;
 
 export function SchedulesPage() {
+  const [params, setParams] = useSearchParams();
+  const view = params.get('view') === 'week' ? 'week' : 'list';
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Lịch"
+        description="Quản lý quyền và thời gian đăng nhập vào máy trạm"
+        actions={
+          <>
+            <div role="group" aria-label="Kiểu xem" className="flex items-center gap-1 mr-2">
+              {VIEWS.map((v) => (
+                <Button
+                  key={v.key}
+                  variant={view === v.key ? 'primary' : 'secondary'}
+                  size="sm"
+                  aria-pressed={view === v.key}
+                  onClick={() => setParams(v.key === 'week' ? { view: 'week' } : {}, { replace: true })}
+                >
+                  {v.label}
+                </Button>
+              ))}
+            </div>
+            <Link to="/schedules/new" className="inline-flex items-center justify-center h-8 px-3 rounded bg-accent text-white hover:bg-accent-hover text-sm font-medium">Thêm lịch</Link>
+          </>
+        }
+      />
+      {view === 'week' ? <ScheduleWeek /> : <ScheduleList />}
+    </div>
+  );
+}
+
+function ScheduleList() {
   const queryClient = useQueryClient();
 
   const [viewBy, setViewBy] = useState<'all' | 'zone' | 'workstation' | 'group' | 'user'>('all');
@@ -135,13 +173,6 @@ export function SchedulesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Top Header */}
-      <PageHeader
-        title="Lịch"
-        description="Quản lý quyền và thời gian đăng nhập vào máy trạm"
-        actions={<Link to="/schedules/new" className="inline-flex items-center justify-center h-8 px-3 rounded bg-accent text-white hover:bg-accent-hover text-sm font-medium">Thêm lịch</Link>}
-      />
-
       {
         pageError && (
           <Notice tone="danger">{pageError}</Notice>
