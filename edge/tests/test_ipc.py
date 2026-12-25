@@ -108,6 +108,52 @@ def test_greeter_hub_pushes_after_ready(tmp_path):
 
 
 @linux_only
+def test_grant_waits_for_the_greeter_unless_replaced_or_old(tmp_path):
+    """D-037: right after a logout there is no greeter for a few seconds."""
+    from nfc_agent.infra.ipc import GRANT_HOLD, GreeterHub
+
+    clock = FakeClock()
+    hub = GreeterHub(tmp_path / "push.sock", group=None, clock=clock)
+    hub.start()
+
+    def first_events():
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(0.5)
+            s.connect(str(tmp_path / "push.sock"))
+            s.sendall(b'{"action": "greeter_ready"}\n')
+            try:
+                return s.recv(1024).decode()
+            except TimeoutError:
+                return ""
+            finally:
+                s.shutdown(socket.SHUT_RDWR)
+
+    def wait_disconnected():
+        for _ in range(100):
+            if not hub.ready.is_set():
+                return
+            time.sleep(0.02)
+
+    grant = {"event": "card_granted", "os_username": "student"}
+    assert not hub.push(grant)
+    assert "card_granted" in first_events()
+    wait_disconnected()
+    assert first_events() == ""  # delivered once
+    wait_disconnected()
+    hub.push(grant)
+    hub.push({"event": "card_denied", "reason": "reader_error"})  # a card brushing past revokes nothing
+    assert "card_granted" in first_events()
+    wait_disconnected()
+    hub.push(grant)
+    hub.forget_grant()
+    assert first_events() == ""
+    wait_disconnected()
+    hub.push(grant)
+    clock.t += GRANT_HOLD
+    assert first_events() == ""
+
+
+@linux_only
 def test_every_ready_greeter_gets_the_current_status_once(tmp_path):
     from nfc_agent.infra.ipc import GreeterHub
 

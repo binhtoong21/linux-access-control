@@ -58,7 +58,7 @@ Gom từ D-006, D-009, D-010, D-014, ADR-004, ADR-005, ADR-006, S7b, S10, S11.
 | 3b | Đầu đọc | Gói cài cấu hình chặn driver kernel `pn533_usb`, `pn533`, `nfc` (`/etc/modprobe.d/blacklist-nfc-pn533.conf`); nếu không, kernel chiếm ACR122U và `pcscd` không thấy đầu đọc (S1) |
 | 4 | Neo tin cậy | Kỹ thuật viên đặt `/etc/nfc-agent/ca.pem` và địa chỉ server trong `/etc/nfc-agent/agent.conf` theo site; mẫu từ gói ở `/usr/share/doc/nfc-agent/agent.conf.example` (gói không chứa CA hay cấu hình site) |
 | 5 | Profile dùng chung | Tạo `student` (và profile khác nếu cần) thuộc nhóm `labstudent`, `passwd -l`, không sudo |
-| 6 | Chặn đường vòng | `sshd`: `DenyGroups labstudent`; tắt linger cho `labstudent` |
+| 6 | Chặn đường vòng | `sshd`: `DenyGroups labstudent`; tắt linger cho `labstudent`; ghi từng tài khoản dùng chung vào `/etc/cron.deny` và `/etc/at.deny` (D-037) |
 | 7 | GNOME | dconf khóa cưỡng bức: `lock-enabled=false`, `disable-lock-screen=true`, `disable-user-switching=true`; `dconf update` |
 | 8 | Ổn định | Gỡ/tắt `snapd-desktop-integration` (S7b) |
 | 9 | Tài khoản dự phòng | Tài khoản quản trị cục bộ có mật khẩu cho kỹ thuật viên (BR-004, D-007.2) |
@@ -190,6 +190,8 @@ Một nơi duy nhất cho mọi tham số trước đây ghi "chốt sau". Giá 
 | Hạn mức outbox | 50.000 mục | Agent | Nhiều tuần offline; đầy thì chặn quẹt để không mất nhật ký |
 | Lô outbox | 50 mục, 1 lô chờ ACK | Agent | ADR-002 §5 |
 | Hiệu lực "cho phép đăng nhập một lần" | 30s | Agent | Từ `granted` tới khi PAM hỏi |
+| Giữ `card_granted` khi chưa có greeter | 25s | Agent | Ngắn hơn quyền đăng nhập một lần (D-037) |
+| Gửi lại Hello chưa được trả lời | sau 3s, 6s, 12s | Agent | Sau đó dựa vào heartbeat (D-037) |
 | Agent chờ trước khi greeter sẵn sàng | 10s | Greeter | Quá thì greeter hiện "Máy chưa sẵn sàng"; đường dự phòng luôn mở được (F2) |
 | Greeter giữ thông báo từ chối | 6s | Greeter | D-036 |
 | Greeter giữ lời chào trước khi mở phiên | 1,5s | Greeter | D-036 |

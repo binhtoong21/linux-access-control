@@ -30,6 +30,11 @@ class SwipeError:
 
 
 @dataclass(frozen=True)
+class CardMissed:
+    """The card left before its UID was read: not a swipe (BR-007c), but the person needs to be told (D-034)."""
+
+
+@dataclass(frozen=True)
 class ReaderUnavailable:
     detail: str
 
@@ -39,7 +44,7 @@ class ReaderAvailable:
     pass
 
 
-ReaderEvent = CardSwiped | SwipeError | ReaderUnavailable | ReaderAvailable
+ReaderEvent = CardSwiped | SwipeError | CardMissed | ReaderUnavailable | ReaderAvailable
 
 
 class CardUnresponsive(Exception):
@@ -99,7 +104,7 @@ class SwipeDetector:
             self._sleep(timeout_s)  # without a device pcscd returns at once: do not spin (live test on vm2)
             return None
 
-    def _read_new_card(self) -> ReaderEvent | None:
+    def _read_new_card(self) -> ReaderEvent:
         last_error: Exception | None = None
         for _ in range(CONNECT_RETRIES):
             try:
@@ -109,7 +114,7 @@ class SwipeDetector:
                 self._sleep(CONNECT_RETRY_DELAY)
                 if not self._b.present():
                     self._present = False
-                    return None  # brushed past the reader: not a swipe
+                    return CardMissed()
                 continue
             try:
                 return CardSwiped(normalize_uid_bytes(data))

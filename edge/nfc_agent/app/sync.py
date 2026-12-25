@@ -27,6 +27,7 @@ BATCH_SIZE = 50  # ADR-002 §5
 NONCES_KEPT = 3  # D-018
 CLOCK_SKEW_WARN = 60.0  # deployment.md "Bảng Tham Số" (warning only)
 LEASE_PERSIST_STEP = 300.0  # ADR-003 §5: write the lease when trusted_until moved forward by >= 5 minutes
+HELLO_RETRY = (3.0, 6.0, 12.0)  # D-037: seconds until Hello is repeated while unanswered; then heartbeats take over
 NONCE_MAX_AGE = 120.0  # D-029: a lease may re-anchor the clock floor only in answer to a nonce this recent (monotonic)
 
 
@@ -75,6 +76,9 @@ class SyncClient:
         self._last_heartbeat = float("-inf")
         self._inflight: tuple[int, float, str] | None = None  # (to_seq, sent at, batch_id)
         self._skew = False
+        self._hello_retries: list[float] = []  # waits left before each repeat; empty = answered or given up
+        self._hello_repeated = False
+        self._hello_at = float("-inf")
 
     # ------------------------------------------------------------------ connection
     @property
@@ -85,8 +89,22 @@ class SyncClient:
         self._nonces.clear()
         self._connected = True
         self._inflight = None  # whatever was in flight is resent: the server drops duplicates (XINV-006)
-        self._send(Outgoing(self._prefix + "hello", _json(self._hello()), qos=1))
+        self._hello_retries, self._hello_repeated = list(HELLO_RETRY), False
+        self._say_hello()
         self.push_outbox()
+
+    def _say_hello(self) -> None:
+        self._hello_at = self._mono()
+        self._send(Outgoing(self._prefix + "hello", _json(self._hello()), qos=1))
+
+    def _server_answered(self) -> None:
+        """A lease or a new snapshot proves the server listens now. If Hello had to be repeated, the batch sent with
+        the first one was lost as well: send it again instead of waiting for ACK_TIMEOUT."""
+        repeated, self._hello_repeated = self._hello_repeated, False
+        self._hello_retries = []
+        if repeated and self._inflight is not None:
+            self._inflight = None
+            self.push_outbox()
 
     def on_disconnected(self) -> None:
         self._connected = False
@@ -97,6 +115,11 @@ class SyncClient:
         if not self._connected:
             return
         now = self._mono()
+        if self._hello_retries and now - self._hello_at >= self._hello_retries[0]:
+            # After a broker restart the agent may be back before the server has subscribed: that Hello reached nobody.
+            self._hello_retries.pop(0)
+            self._hello_repeated = True
+            self._say_hello()
         if now - self._last_heartbeat >= HEARTBEAT_EVERY:
             self.heartbeat()
         if self._inflight is not None and now - self._inflight[1] >= ACK_TIMEOUT:
@@ -192,6 +215,7 @@ class SyncClient:
         if result is ApplyResult.APPLIED:
             log.info("snapshot v%d applied", self._store.meta()["version"])
             self.heartbeat()  # tells the server at once (replaces SnapshotApplied)
+            self._server_answered()
         elif result is ApplyResult.REJECTED:
             log.warning("snapshot rejected: %s", error)
         return result
@@ -222,6 +246,7 @@ class SyncClient:
         if not isinstance(duration, int) or duration < 60:
             return False
         self._nonces.remove(issued)
+        self._server_answered()
         now = self._wall()
         server_time = body.get("server_time")
         in_step = isinstance(server_time, (int, float)) and abs(server_time - now) <= CLOCK_SKEW_WARN

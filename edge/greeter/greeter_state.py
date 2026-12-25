@@ -85,6 +85,8 @@ class GreeterState:
             self._result = (Screen("ok", "ok", title, "Đang mở máy, bạn có thể nhấc thẻ ra"), now + WAIT_SECONDS)
         elif kind == "card_denied":
             reason = ev.get("reason")
+            if reason == "reader_error" and self._result is not None and self._result[0].tone == "ok":
+                return  # the card moved while the desktop is opening: the login goes on
             screen = DENIED.get(reason, OTHER_DENIED) if isinstance(reason, str) else OTHER_DENIED
             self._result = (screen, now + RESULT_SECONDS)
         elif kind == "teardown_wait":

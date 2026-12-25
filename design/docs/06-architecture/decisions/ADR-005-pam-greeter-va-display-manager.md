@@ -172,7 +172,7 @@ Dựa trên phát hiện kỹ thuật đắt giá của Spike S6 và S7:
 - **Quy tắc Bắt tay 2 Chiều:**
   1. Khi tiến trình Greeter mới khởi động, giao diện dành khoảng **1.2 giây đệm** để hoàn tất việc vẽ khung đồ họa và kết nối D-Bus session.
   2. Greeter chủ động gửi thông điệp `{"action": "greeter_ready"}` sang Agent qua kênh `/run/nfc/greeter-push.sock`.
-  3. Chỉ khi nhận được `greeter_ready`, Agent mới kích hoạt bàn giao các yêu cầu quẹt thẻ đang chờ (`staged_auth`).
+  3. Chỉ khi nhận được `greeter_ready`, Agent mới kích hoạt bàn giao các yêu cầu quẹt thẻ đang chờ (`staged_auth`). Sự kiện `card_granted` chưa có ai nhận được giữ tối đa 25 giây, ngắn hơn quyền đăng nhập 30 giây (D-037).
   - Không còn gặp hiện tượng xung đột D-Bus gây treo đen màn hình ~110 giây trong các lần thử của S7b (ADR-008).
 
 ---

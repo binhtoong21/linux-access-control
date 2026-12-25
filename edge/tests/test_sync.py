@@ -219,7 +219,7 @@ def test_only_the_last_three_nonces_are_accepted(env):
     client.on_connected()  # hello: nonce 0
     for _ in range(3):
         clock.now += 30
-        client.tick()  # heartbeats: nonces 1, 2, 3
+        client.heartbeat()  # nonces 1, 2, 3
     assert client.on_lease(*lease(nonce=f"{0:032x}")) is False
     assert client.on_lease(*lease(nonce=f"{1:032x}")) is True
     assert client.on_lease(*lease(nonce=f"{3:032x}")) is True
@@ -418,3 +418,52 @@ def test_heartbeats_continue_after_the_wall_clock_jumps_back(env):
     clock.now += 30
     client.tick()
     assert len([m for m in sent if m.topic.endswith("heartbeat")]) == 2
+
+
+def hellos(sent):
+    return [m for m in sent if m.topic == P + "hello"]
+
+
+def test_unanswered_hello_is_repeated_then_left_to_heartbeats(env):
+    """D-037: after a broker restart the agent can be back before the server has subscribed."""
+    client, _, clock, sent, _ = env
+    client.on_connected()
+    for _ in range(60):
+        clock.now += 1
+        client.tick()
+    assert len(hellos(sent)) == 4  # at once, then after 3, 6 and 12 s
+    assert len({body(m)["lease_nonce"] for m in hellos(sent)}) == 4
+
+
+def test_answered_hello_is_not_repeated(env):
+    client, _, clock, sent, _ = env
+    client.on_snapshot(*signed(snapshot_bytes(13)))
+    client.on_connected()
+    assert client.on_lease(*lease()) is True
+    for _ in range(25):
+        clock.now += 1
+        client.tick()
+    assert len(hellos(sent)) == 1
+
+
+def test_batch_lost_with_the_first_hello_is_resent_once_the_server_answers(env):
+    client, store, clock, sent, _ = env
+    client.on_snapshot(*signed(snapshot_bytes(13)))
+    store.record_alert("edge_db_recovered", {})
+    client.on_connected()
+    clock.now += 3
+    client.tick()  # Hello again
+    nonce = body(hellos(sent)[-1])["lease_nonce"]
+    assert client.on_lease(*lease(nonce=nonce)) is True
+    batches = [body(m)["batch_id"] for m in sent if m.topic == P + "outbox"]
+    assert len(batches) == 2 and batches[0] != batches[1]
+
+
+def test_retained_snapshot_already_held_is_not_an_answer(env):
+    client, _, clock, sent, _ = env
+    client.on_snapshot(*signed(snapshot_bytes(13)))
+    client.on_connected()
+    client.on_snapshot(*signed(snapshot_bytes(13)))  # retained by the broker, not sent by the server
+    clock.now += 3
+    client.tick()
+    assert len(hellos(sent)) == 2

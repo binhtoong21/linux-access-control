@@ -26,7 +26,7 @@ from ..domain.model import Decision, Outcome, TrustState
 from ..infra import crypto
 from ..infra.identity import Identity
 from ..infra.ipc import AuthGate, GreeterHub, PamServer, _bind_unix, peer_uid
-from ..infra.reader import CardSwiped, ReaderAvailable, ReaderUnavailable, SwipeDetector, SwipeError
+from ..infra.reader import CardMissed, CardSwiped, ReaderAvailable, ReaderUnavailable, SwipeDetector, SwipeError
 from ..infra.store import OutboxFull, PendingSession, Store
 from .sessions import SessionManager
 from .sync import SyncClient
@@ -92,6 +92,8 @@ class Agent:
     # ------------------------------------------------------------------ one swipe
     def handle_swipe(self, uid: str) -> Decision:
         consumed_entry = self.gate.clear()  # revoke unused permission before PAM can race this decision
+        if self.greeter is not None:
+            self.greeter.forget_grant()
         self.sessions.tick()  # reconcile a desktop that appeared since the last periodic watch
         now = self.wall()
         decision = evaluate(
@@ -193,6 +195,8 @@ class Agent:
                     payload()
             except Exception:  # never let one event kill the agent; PAM would fall back to passwords
                 log.exception("event %s failed", kind)
+                if kind in ("uid", "error"):  # e.g. disk full: no decision was recorded, and the screen must say so
+                    self._push({"event": "card_denied", "reason": "internal_error"})
             now = time.monotonic()
             if now >= next_tick:
                 self._safe(self.sessions.tick)
@@ -221,6 +225,8 @@ class Agent:
                     self.events.put(("uid", ev.uid))
                 elif isinstance(ev, SwipeError):
                     self.events.put(("error", ev))
+                elif isinstance(ev, CardMissed):
+                    self._push({"event": "card_denied", "reason": "reader_error"})
                 elif isinstance(ev, ReaderUnavailable):
                     self.reader_ok = False
                     log.warning("card reader unavailable: %s", ev.detail)
@@ -310,7 +316,7 @@ def build(config: AgentConfig) -> Agent:
     )
     agent = Agent(store, identity, sessions, gate, greeter, boot_id)
     store.set_present_profiles(discover_profiles())
-    sessions.recover(boot_id, previous, discover_profiles())  # before accepting any swipe (reboot.md)
+    sessions.recover_when_possible(boot_id, previous, discover_profiles())  # before accepting any swipe (reboot.md)
     store.touch_liveness(boot_id, time.time())
     PamServer(gate).start()
     agent.start_control(config.control_socket)

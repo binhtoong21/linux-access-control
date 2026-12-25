@@ -147,6 +147,20 @@ Admin được tắt profile đang là mặc định, hoặc để máy không c
 Yêu cầu cho Dashboard (M4): profile mặc định là nút chọn một (không bỏ chọn được); tắt profile đang là mặc định phải qua hộp xác nhận nêu rõ hệ quả.
 **Nguồn:** [08-api/api.md](08-api/api.md) "Zone và Máy trạm", FR-007, D-009, D-019.
 
+### D-037: Đổi người giữa hai phiên: dọn tiến trình ở mọi lần đăng xuất và trước mọi lần đăng nhập, không mất lượt quẹt khi greeter chưa sẵn sàng (sửa phần hiện thực của ADR-005 §4, ADR-008)
+
+1. **Đăng xuất cũng phải dọn.** Ubuntu để `KillUserProcesses=no`, nên tiến trình nền của người trước còn sống 11–16 giây sau khi đăng xuất. Ai vào trong khoảng đó dùng chung UID với chúng, và `logind` cũng không dọn nữa. Agent chạy Two-Phase Teardown khi thấy desktop biến mất, và phiên chỉ đóng `user_logout` khi đã dọn sạch (INV-017).
+2. **Mọi lần `granted` đều dọn profile đích trước khi trao quyền,** kể cả khi không có phiên cũ nào được ghi. Profile đã sạch thì bước này không làm gì.
+3. **Diệt theo UID, không chỉ theo user slice.** Tác vụ `cron` của profile dùng chung chạy trong slice của `cron.service`, `loginctl` không chạm tới. Master Image cấm `cron` và `at` với các tài khoản này.
+4. **`loginctl` lỗi không phải là "đã đăng xuất".** Agent giữ nguyên trạng thái phiên và hỏi lại ở nhịp sau; lần quẹt đúng lúc đó báo `internal_error`.
+5. **`card_granted` chờ greeter tối đa 25 giây.** Trong vài giây sau đăng xuất hoặc lúc khởi động chưa có greeter; Agent giữ sự kiện và gửi lại khi nhận `greeter_ready`. Lượt quẹt sau thu hồi quyền thì bỏ luôn sự kiện này. Từ chối không được giữ, vì hiện muộn sẽ sai tình huống.
+6. **Mọi lần chạm đều có phản hồi trên màn hình** (D-034): thẻ nhấc trước khi đọc xong hiện "Chưa đọc được thẻ" nhưng không ghi nhật ký (BR-007c); không ghi được nhật ký (đĩa đầy) hiện "Máy gặp sự cố".
+7. **Hello được gửi lại sau 3, 6, 12 giây nếu chưa có trả lời.** Khi broker khởi động lại, máy có thể nối lại trước Server và Hello đầu không tới ai; trước đây lease phải chờ nhịp heartbeat kế tiếp.
+
+**Bằng chứng (vm2, 2026-12-26):** quẹt giả lập, đăng nhập thật qua LightDM, PAM và GNOME. Trước khi sửa (gói `0.1.0-7`): quẹt 5 giây sau đăng xuất thì tiến trình `nohup` của người trước chạy tiếp trong phiên của người sau; quẹt 1 giây sau đăng xuất thì có `granted` nhưng sau 25 giây vẫn không có desktop. Sau khi sửa (`0.1.0-8`, `0.1.0-9`): quẹt sau 0, 1, 4 giây và ca tiến trình `cron`, tổng cộng 9 lần chạy hợp lệ, lần nào người sau cũng vào được desktop và không còn tiến trình cũ. Tám lần mất 5,9–7,4 giây kể từ lúc đăng xuất. Một lần mất 93 giây vì cả máy ảo bị đứng 87 giây (`rcu_preempt self-detected stall`, không tiến trình nào chạy); vm2 đã có hiện tượng này từ 2026-11-11 nên không do thay đổi này, nhưng độ trễ cần đo trên máy thật. Khởi động lại Agent giữa phiên vẫn giữ desktop. Gửi lại Hello mới có test đơn vị; con số khi broker khởi động lại sẽ đo cùng đợt đo tải.
+
+**Giới hạn:** chỉ dọn tiến trình. Tệp trong home dùng chung vẫn giữ (BR-009), kể cả mục tự khởi động mà người trước để lại.
+
 ### D-036: Màn hình đăng nhập máy trạm (làm rõ FR-010, FR-011, ADR-005 §3, §5)
 
 1. **Một thông điệp mỗi lúc:** kết quả lần quẹt > trạng thái máy (mất Agent, mất đầu đọc, dữ liệu không tin cậy) > chờ thẻ. Câu chữ trung lập miền, nêu việc cần làm.

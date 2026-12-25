@@ -140,7 +140,7 @@ Hệ thống phân tách tuyệt đối giữa luồng ĐỌC (Subscribe) và lu
 
 ### 4. Giao thức Bắt tay Kết nối Lại (Hello & Heartbeat Flow)
 
-Theo nguyên tắc thiết kế từ `reconnect.md`: **Khôi phục khả năng quẹt thẻ trước, đẩy nhật ký sau.**
+Theo nguyên tắc thiết kế từ `reconnect.md`: **Khôi phục khả năng quẹt thẻ trước, đẩy nhật ký sau.** Hello chưa được trả lời thì gửi lại sau 3, 6, 12 giây (D-037).
 
 ```mermaid
 sequenceDiagram

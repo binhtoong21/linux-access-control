@@ -98,3 +98,12 @@ def test_agent_loss_is_shown_after_the_grace_period():
 def test_vietnamese_date():
     assert gs.vietnamese_date(date(2026, 12, 9)) == "Thứ Tư, 9/12/2026"
     assert gs.vietnamese_date(date(2026, 12, 13)) == "Chủ Nhật, 13/12/2026"
+
+
+def test_card_moving_while_the_desktop_opens_keeps_the_welcome(state):
+    state.on_event(GRANTED, 0.0)
+    state.on_event(denied("reader_error"), 1.0)
+    assert state.screen(1.0).tone == "ok"
+    state.login_failed(2.0)
+    state.on_event(denied("reader_error"), 3.0)
+    assert state.screen(3.0) == gs.UNREAD

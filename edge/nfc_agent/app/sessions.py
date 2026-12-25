@@ -6,14 +6,18 @@ A session only ends in the store once the OS session is really gone (INV-017). D
 
 from __future__ import annotations
 
+import logging
+import time
 from collections.abc import Callable
 from typing import Protocol
 
 from ..domain.clock import local_datetime
 from ..domain.evaluation import EXTEND_MIN_SEC
 from ..domain.model import CurrentSession, Decision, Outcome
-from ..infra.logind import OsSession, TeardownResult
+from ..infra.logind import LogindError, OsSession, TeardownResult
 from ..infra.store import SessionExtension, SessionRow, Store
+
+log = logging.getLogger("nfc_agent.sessions")
 
 PENDING_TIMEOUT = 60.0  # pending session never shown up on seat0 -> discarded
 CREATED_AFTER_TOLERANCE = 0.5  # monotonic->UTC conversion slack when comparing with decided_at
@@ -79,17 +83,23 @@ class SessionManager:
 
     # ------------------------------------------------------------------ before granting a new login
     def make_room(self, decision: Decision) -> bool:
-        """Close the previous session the decision replaces. False = teardown stuck, the new login must not go on."""
-        old = self._store.active_session()
-        if decision.replaces is None or old is None:
-            return True
-        if decision.replaces == "superseded":
-            result = self._os.teardown(old.os_username, on_stuck=lambda: self._push({"event": "teardown_wait"}))
-            if not result.clean:
-                self._store.record_alert("teardown_failed_stuck_resource", {"session_id": old.session_id})
+        """Close the session the decision replaces and leave nothing running under the profile about to be used (D-037).
+
+        The profile is cleaned for every login, also when no session is known: a process may have outlived one that
+        ended while the agent was down, or come from cron. It costs nothing when the user is already gone.
+        False = teardown stuck, the new login must not go on.
+        """
+        old = self._store.active_session() if decision.replaces is not None else None
+        users = {decision.target_os_username, old.os_username if old else None} - {None}
+        for username in sorted(users):
+            if not self._os.teardown(username, on_stuck=lambda: self._push({"event": "teardown_wait"})).clean:
+                self._store.record_alert(
+                    "teardown_failed_stuck_resource", {"session_id": old.session_id if old else None}
+                )
                 self._push({"event": "teardown_failed"})
                 return False
-        self._store.end_session(old.session_id, "abandoned", decision.replaces, "reported", self._wall())
+        if old is not None:
+            self._store.end_session(old.session_id, "abandoned", decision.replaces, "reported", self._wall())
         return True
 
     # ------------------------------------------------------------------ periodic watch (every ~1 s)
@@ -117,7 +127,12 @@ class SessionManager:
             return
         gui = self._os.gui_session(s.os_username)
         if gui is None or gui.session_id != s.os_session_id:
-            self._store.end_session(s.session_id, "completed", "user_logout", "reported", self._wall())
+            left_at = self._wall()
+            # The desktop is gone, its background processes may not be (Ubuntu keeps them, D-037). Another desktop of
+            # this profile means the next login already cleaned up: never touch it from here.
+            if gui is None and not self._os.teardown(s.os_username).clean:
+                return  # INV-017: retried on the next tick
+            self._store.end_session(s.session_id, "completed", "user_logout", "reported", left_at)
             self._warned.discard(s.session_id)
             return
         if self._expired(s):
@@ -195,6 +210,15 @@ class SessionManager:
             self._os.notify(s.os_username, "Bạn đang trong phiên của mình", f"Còn khoảng {minutes} phút.")
 
     # ------------------------------------------------------------------ startup recovery & planned shutdown
+    def recover_when_possible(self, *args, sleep: Callable[[float], None] = time.sleep) -> None:
+        """Wait for logind instead of dying: systemd gives up on a service that keeps failing at start (D-037)."""
+        while True:
+            try:
+                return self.recover(*args)
+            except LogindError as exc:
+                log.warning("logind did not answer, session recovery waits: %s", exc)
+                sleep(1.0)
+
     def recover(self, boot_id: str, previous: tuple[str, float] | None, profiles: list[str]) -> None:
         """swipe-login.md 'Recovery khi Agent khởi động lại' + D-017 (OS session with no LocalSession).
 
