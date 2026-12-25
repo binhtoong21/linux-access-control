@@ -91,6 +91,7 @@ export function ScheduleWeek() {
         footer={
           <>
             <Button onClick={() => setOpened(null)}>Đóng</Button>
+            <Button onClick={() => s && goTo(`/schedules/${encodeURIComponent(s.id)}/usage`, { date: opened!.date })}>Ai đã dùng máy</Button>
             <Button variant="primary" onClick={() => s && goTo(`/schedules/${encodeURIComponent(s.id)}/edit`)}>
               Sửa lịch
             </Button>

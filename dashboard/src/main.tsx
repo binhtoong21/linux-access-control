@@ -6,6 +6,8 @@ import { AuthProvider } from './auth/AuthProvider';
 import { RequireAuth } from './auth/RequireAuth';
 import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
+import { CardDeskPage } from './pages/CardDeskPage';
+import { ScheduleUsagePage } from './pages/schedules/ScheduleUsagePage';
 import { OverviewPage } from './pages/OverviewPage';
 import { WorkstationsPage } from './pages/WorkstationsPage';
 import { WorkstationDetailPage } from './pages/WorkstationDetailPage';
@@ -56,6 +58,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
               <Route path="/schedules" element={<SchedulesPage />} />
               <Route path="/schedules/new" element={<ScheduleFormPage />} />
               <Route path="/schedules/:id/edit" element={<ScheduleFormPage />} />
+              <Route path="/schedules/:id/usage" element={<ScheduleUsagePage />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/issues" element={<IssuesPage />} />
               <Route path="/users" element={<UsersPage />} />
@@ -63,6 +66,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
               <Route path="/groups" element={<GroupsPage />} />
               <Route path="/groups/:id" element={<GroupDetailPage />} />
               <Route path="/cards" element={<CardsPage />} />
+              <Route path="/cards/desk" element={<CardDeskPage />} />
               <Route path="/import" element={<ImportPage />} />
               <Route path="/" element={<OverviewPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />

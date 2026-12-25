@@ -185,7 +185,7 @@ function Room({
         <dl className="px-4 py-3 border-b border-line text-sm grid grid-cols-[96px_1fr] gap-y-1">
           <dt className="text-ink-muted">Đang diễn ra</dt>
           <dd>
-            <ScheduleLine schedules={running} empty="Không có lịch" />
+            <ScheduleLine schedules={running} empty="Không có lịch" running />
           </dd>
           <dt className="text-ink-muted">Tiếp theo</dt>
           <dd>
@@ -206,7 +206,7 @@ function Room({
   );
 }
 
-function ScheduleLine({ schedules, empty }: { schedules: Schedule[]; empty: string }) {
+function ScheduleLine({ schedules, empty, running = false }: { schedules: Schedule[]; empty: string; running?: boolean }) {
   if (schedules.length === 0) return <span className="text-ink-muted">{empty}</span>;
   return (
     <ul>
@@ -223,6 +223,11 @@ function ScheduleLine({ schedules, empty }: { schedules: Schedule[]; empty: stri
             ({s.subject.name}
             {s.target.type === 'workstation' && `, chỉ máy ${s.target.name}`})
           </span>
+          {running && (
+            <Link to={`/schedules/${encodeURIComponent(s.id)}/usage`} state={{ back: '/' }} className="ml-3 text-accent hover:underline">
+              Ai đã vào
+            </Link>
+          )}
         </li>
       ))}
     </ul>

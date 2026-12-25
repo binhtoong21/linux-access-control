@@ -59,7 +59,7 @@ Mọi request ghi (`POST`/`PUT`/`PATCH`/`DELETE`) từ Dashboard, kể cả `POS
 | POST | `/groups` | Tạo | `{name, description?}` | 201; 409 `DUPLICATE` (INV-003) |
 | PATCH | `/groups/{id}` | Sửa | `{name?, description?}` | 200 |
 | DELETE | `/groups/{id}` | Xóa | — | 204; 409 `REFERENCED_BY_SCHEDULE` (BR-017) |
-| GET | `/groups/{id}/members` | Thành viên | — | 200 `User[]` |
+| GET | `/groups/{id}/members` | Thành viên | — | 200 `User[]`, thêm `card_count` (số thẻ đang gắn, gồm cả thẻ bị khóa) |
 | PUT | `/groups/{id}/members` | Thêm thành viên (hàng loạt, chỉ thêm, thành viên đã có giữ nguyên) | `{user_ids: []}` (1–500 id) | 200 `{added: [user_id]}` (chỉ những người vừa được thêm, sắp theo id); 400 `VALIDATION_ERROR` kèm `details` liệt kê id không tồn tại, khi đó không thêm ai |
 | DELETE | `/groups/{id}/members/{user_id}` | Bớt thành viên | — | 204 |
 

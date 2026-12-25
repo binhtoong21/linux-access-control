@@ -60,6 +60,17 @@ interface Group {
     expect(await auditActions(api.pool, k65.id)).toEqual(['group.create', 'group.members_add', 'group.members_add']);
     const members = await json<{ external_id: string }[]>(await api.call('GET', `/groups/${k65.id}/members`), 200);
     expect(members.map((m) => m.external_id)).toEqual(['SV001', 'SV002', 'SV003']);
+  });
+
+  it('tells how many cards each member owns', async () => {
+    const card = await json<{ id: string }>(await api.call('POST', '/cards', { uid: '04A1B2C3D4E5F6', user_id: u[1] }), 201);
+    const counts = async (): Promise<number[]> =>
+      (await json<{ card_count: number }[]>(await api.call('GET', `/groups/${k65.id}/members`), 200)).map((m) => m.card_count);
+    expect(await counts()).toEqual([0, 1, 0]);
+    await json(await api.call('POST', `/cards/${card.id}/disable`), 200);
+    expect(await counts()).toEqual([0, 1, 0]);
+    await json(await api.call('POST', `/cards/${card.id}/unbind`), 200);
+    expect(await counts()).toEqual([0, 0, 0]);
     const list = await json<Group[]>(await api.call('GET', '/groups'), 200);
     expect(list.map((g) => [g.name, g.member_count])).toEqual([['ATTT-K66', 0], ['CNTT-K65', 3]]);
   });

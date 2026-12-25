@@ -403,6 +403,12 @@ function ScheduleList() {
                         </TD>
                         <TD className="text-right space-x-2 whitespace-nowrap">
                           <Link
+                            to={`/schedules/${schedule.id}/usage`}
+                            className="inline-flex items-center justify-center h-7 px-2.5 rounded text-xs font-medium text-accent hover:bg-accent-tint"
+                          >
+                            Ai đã dùng
+                          </Link>
+                          <Link
                             to={`/schedules/${schedule.id}/edit`}
                             className="inline-flex items-center justify-center h-7 px-2.5 rounded text-xs font-medium text-accent hover:bg-accent-tint"
                           >

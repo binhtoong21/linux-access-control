@@ -1,8 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
 import { AuthenticatedAdmin, CurrentAdmin } from '../shared/http/auth.decorators';
-import { GroupsService, GroupView } from './groups.service';
-import { UserView } from './users.service';
+import { GroupMemberView, GroupsService, GroupView } from './groups.service';
 
 class CreateGroupDto {
   @IsString()
@@ -64,7 +63,7 @@ export class GroupsController {
   }
 
   @Get(':id/members')
-  members(@Param('id', ParseUUIDPipe) id: string): Promise<UserView[]> {
+  members(@Param('id', ParseUUIDPipe) id: string): Promise<GroupMemberView[]> {
     return this.groups.members(id);
   }
 
