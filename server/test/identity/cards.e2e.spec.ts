@@ -4,6 +4,7 @@ import { TEST_DATABASE_URL } from '../support/db';
 import { testKeysDir } from '../support/keys';
 
 interface Card {
+  created_at: string;
   id: string;
   status: string;
   uid_length: number;
@@ -168,19 +169,21 @@ const TEST_UIDS = ['1F0820CF', '04A1B2C3D4E5F6', 'A1B2C3D4', '08A1B2C3', '081122
 
   it('pages newest first without repeats', async () => {
     for (const uid of ['C1C2C3C4', 'C1C2C3C5', 'C1C2C3C6']) await json(await register({ uid, user_id: bob }), 201);
-    const seen: string[] = [];
+    const seen: Card[] = [];
     let cursor: string | null = null;
     do {
       const page: { items: Card[]; next_cursor: string | null } = await json(
         await api.call('GET', `/cards?limit=2${cursor ? `&cursor=${cursor}` : ''}`),
         200,
       );
-      seen.push(...page.items.map((c) => c.id));
+      seen.push(...page.items);
       cursor = page.next_cursor;
     } while (cursor);
     expect(seen).toHaveLength(6);
-    expect(new Set(seen).size).toBe(6);
-    expect(seen[seen.length - 1]).toBe(main.id);
+    expect(new Set(seen.map((c) => c.id)).size).toBe(6);
+    // By the stored time, not by the order of the calls: a container host may step the database clock back.
+    const times = seen.map((c) => Date.parse(c.created_at));
+    expect(times).toEqual([...times].sort((a, b) => b - a));
     const bad = await api.call('GET', `/cards?cursor=${Buffer.from(JSON.stringify(['x', 'y'])).toString('base64url')}`);
     expect(bad.status).toBe(400);
   });

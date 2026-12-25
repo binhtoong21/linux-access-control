@@ -273,6 +273,55 @@ const T0 = 1793048000;
     expect((await session(a)).ended).toBe(T0 + 1500);
     const rawEndB = batch([ended(b, T0 + 2500)]);
     await ingest.handleOutbox('lab-a-01', rawEndB, signBatch('lab-a-01', rawEndB));
+
+    // "Who was using it between ...": A ran from 1005 to 1500, B from 2005 to 2500; the ends themselves are outside.
+    const between = async (from: number, to: number): Promise<string[]> => {
+      const range = `from=${new Date((T0 + from) * 1000).toISOString()}&to=${new Date((T0 + to) * 1000).toISOString()}`;
+      const page = (await (await api.call('GET', `/sessions?${range}`)).json()) as { items: { id: string }[] };
+      return page.items.map((s) => s.id).filter((id) => id === a || id === b);
+    };
+    expect(await between(1200, 1260)).toEqual([a]);
+    expect(await between(1499, 2006)).toEqual([b, a]);
+    expect(await between(1500, 2005)).toEqual([]);
+  });
+
+  it('lets the end a workstation reconstructed after a power cut replace the inferred one, once (D-041)', async () => {
+    const c = randomUUID();
+    const dc = swipe({}, T0 + 2600);
+    const rawStart = batch([dc, started(c, dc.entry_id, T0 + 2605)]);
+    await ingest.handleOutbox('lab-a-01', rawStart, signBatch('lab-a-01', rawStart));
+    await q(
+      "UPDATE sessions SET status = 'abandoned', end_reason = 'workstation_rebooted', end_source = 'inferred', ended_at = to_timestamp($2) WHERE id = $1",
+      [c, T0 + 2900],
+    );
+    const lost = { status: 'abandoned', end_reason: 'workstation_rebooted', end_source: 'reconstructed' };
+    const rawEnd = batch([ended(c, T0 + 2700, lost)]);
+    expect(await ingest.handleOutbox('lab-a-01', rawEnd, signBatch('lab-a-01', rawEnd))).toMatchObject({ applied: 1, rejected: 0 });
+    expect(await session(c)).toEqual({ ...lost, started: T0 + 2605, ended: T0 + 2700 });
+    const rawAgain = batch([ended(c, T0 + 2800, lost)]);
+    expect(await ingest.handleOutbox('lab-a-01', rawAgain, signBatch('lab-a-01', rawAgain))).toMatchObject({ applied: 0, duplicates: 1 });
+  });
+
+  it('does not acknowledge a batch the database could not take right now, and takes it when sent again (D-041)', async () => {
+    const before = { audit: await count('audit_logs'), rejects: await count('ingest_rejects') };
+    const raw = batch([swipe({}, T0 + 2950), swipe({ detail: 'disk-full' }, T0 + 2951)]);
+    // A server whose schema is behind its code is not the record's fault either.
+    await q('ALTER TABLE audit_logs RENAME COLUMN reader_raw TO reader_raw_moved');
+    try {
+      await expect(ingest.handleOutbox('lab-a-01', raw, signBatch('lab-a-01', raw))).rejects.toThrow('reader_raw');
+    } finally {
+      await q('ALTER TABLE audit_logs RENAME COLUMN reader_raw_moved TO reader_raw');
+    }
+    await q(`CREATE FUNCTION test_disk_full() RETURNS trigger LANGUAGE plpgsql AS $$
+             BEGIN IF NEW.detail = 'disk-full' THEN RAISE EXCEPTION 'could not extend file' USING ERRCODE = 'disk_full'; END IF; RETURN NEW; END $$`);
+    await q('CREATE TRIGGER test_disk_full BEFORE INSERT ON audit_logs FOR EACH ROW EXECUTE FUNCTION test_disk_full()');
+    try {
+      await expect(ingest.handleOutbox('lab-a-01', raw, signBatch('lab-a-01', raw))).rejects.toThrow('could not extend file');
+    } finally {
+      await q('DROP FUNCTION test_disk_full CASCADE');
+    }
+    expect([await count('audit_logs'), await count('ingest_rejects')]).toEqual([before.audit, before.rejects]);
+    expect(await ingest.handleOutbox('lab-a-01', raw, signBatch('lab-a-01', raw))).toMatchObject({ applied: 2, rejected: 0 });
   });
 
   it('stores alerts from the workstation', async () => {

@@ -52,6 +52,10 @@ class SessionsQuery extends RangeQuery {
 
   @IsOptional()
   @IsUUID()
+  zone_id?: string;
+
+  @IsOptional()
+  @IsUUID()
   user_id?: string;
 
   @IsOptional()
@@ -129,7 +133,7 @@ export class HistoryController {
 
   @Get('sessions')
   sessions(@Query() q: SessionsQuery): Promise<Page<unknown>> {
-    return this.history.sessions({ ...page(q), from: q.from, to: q.to, workstationId: q.workstation_id, userId: q.user_id, status: q.status });
+    return this.history.sessions({ ...page(q), from: q.from, to: q.to, workstationId: q.workstation_id, zoneId: q.zone_id, userId: q.user_id, status: q.status });
   }
 
   @Get('ingest-rejects')

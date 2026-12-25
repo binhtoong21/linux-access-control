@@ -4,7 +4,7 @@ import path from 'node:path';
 import { loadConfig } from '../../src/config';
 import { MqttGateway } from '../../src/distribution/mqtt-gateway';
 import { OutboxWorker } from '../../src/distribution/outbox-worker';
-import { OutgoingMessage } from '../../src/distribution/sync.service';
+import { OutgoingMessage } from '../../src/shared/outgoing-message';
 import { validateMessage } from '../../src/shared/contracts';
 import { deriveKm, sign, verify } from '../../src/shared/crypto/crypto-v1';
 import { loadMasterKey } from '../../src/shared/crypto/uid-vault';

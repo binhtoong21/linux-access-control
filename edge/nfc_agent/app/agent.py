@@ -17,7 +17,7 @@ import socket
 import threading
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from ..domain.clock import trust_state
@@ -45,7 +45,6 @@ class AgentConfig:
     identity_dir: Path = Path("/var/lib/nfc-agent/identity")
     control_socket: Path = CONTROL_SOCKET
     reader: str = "pcsc"  # "pcsc" | "sim"
-    extra: dict = field(default_factory=dict)
     # Enrollment (ADR-002 §7): no server URL = this workstation does not enroll (dev / offline provisioning).
     server_url: str | None = None
     ca_file: Path = Path("/etc/nfc-agent/ca.pem")

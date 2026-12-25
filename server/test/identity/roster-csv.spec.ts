@@ -54,6 +54,28 @@ describe('parseRoster', () => {
     });
   });
 
+  it('accepts the semicolon separated file Excel saves on a Vietnamese Windows', () => {
+    const csv = '\uFEFFexternal_id;full_name;email;groups;card_uid\r\nSV001;Nguyễn Văn A;a@example.com;"Lớp A;CLB B";\r\nSV002;"Trần, B";;Lớp A;04A32B1C5D6E80\r\n';
+    const { rows } = parseRoster(csv);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ external_id: 'SV001', full_name: 'Nguyễn Văn A', groups: ['Lớp A', 'CLB B'], card_uid: '' });
+    expect(rows[1]).toMatchObject({ external_id: 'SV002', full_name: 'Trần, B', groups: ['Lớp A'], card_uid: '04A32B1C5D6E80' });
+  });
+
+  it('keeps a comma separated file whose cells hold semicolons', () => {
+    const { rows } = parseRoster('external_id,full_name,groups\nSV001,A,K65;IT;ATTT;CLB');
+    expect(rows[0].groups).toEqual(['K65', 'IT', 'ATTT', 'CLB']);
+  });
+
+  it('understands Vietnamese header names in any case and Unicode form', () => {
+    for (const header of ['STT;MSSV;Họ và tên;Email;Lớp', 'stt;Mã số sinh viên;HỌ TÊN;email;Nhóm'.normalize('NFD')]) {
+      const parsed = parseRoster(`${header}\n1;SV001;Đào Văn A;a@example.com;K65`);
+      expect(parsed.rows[0]).toEqual({ line: 2, external_id: 'SV001', full_name: 'Đào Văn A', email: 'a@example.com', groups: ['K65'], card_uid: '' });
+      expect(parsed.ignoredColumns).toEqual(['stt']);
+    }
+    expect(() => parseRoster('MSSV,external_id,Họ tên\n1,2,A')).toThrow('duplicate column external_id');
+  });
+
   it('throws on missing required columns', () => {
     expect(() => parseRoster('full_name,email\nAlice,a@b.com')).toThrow(RosterFormatError);
     expect(() => parseRoster('full_name,email\nAlice,a@b.com')).toThrow('missing column external_id');

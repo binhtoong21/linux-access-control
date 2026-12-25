@@ -49,7 +49,7 @@ MVP có một vai trò quản trị (D-007). Ma trận ghi cả các tác nhân 
 | Admin | Tài khoản admin | Tạo, vô hiệu hóa, đổi mật khẩu của mình | Không vô hiệu hóa admin hoạt động cuối cùng (INV-016) |
 | Agent máy `{ws}` | Topic MQTT | Đọc `{ws}/snapshot`, `{ws}/lease`, `{ws}/command/#`; ghi `{ws}/hello`, `heartbeat`, `outbox`, `status` | Chỉ topic của chính CN (ACL `%u`, ADR-002) |
 | Agent chưa đăng ký | REST | `POST /workstations/enroll`, `GET …/status` với `fetch_code` | Không tự duyệt; giới hạn tần suất |
-| Server | Topic MQTT | Đọc mọi `hello/heartbeat/outbox/status`; ghi mọi `snapshot/lease/command` | Chứng chỉ riêng `CN = nfc-server` |
+| Server | Topic MQTT | Đọc mọi `hello/heartbeat/outbox`; ghi mọi `snapshot/lease/command` | Chứng chỉ riêng `CN = nfc-server` |
 | PAM `pam_nfc.so` | Socket `/run/nfc-agent.sock` | Hỏi Agent cho một lần đăng nhập đã staged | Agent kiểm `SO_PEERCRED` UID 0 (ADR-005) |
 | Greeter (`lightdm`) | Socket `/run/nfc/greeter-push.sock` | Nhận sự kiện quẹt, gửi `greeter_ready` | Socket `0770 root:lightdm` |
 | Profile `student` | Máy trạm | Phiên desktop trong hạn | Không sudo, `passwd -l`, `DenyGroups labstudent` cho SSH, tắt linger, khóa lock screen/switch user (BR-020, D-006) |

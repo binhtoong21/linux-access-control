@@ -94,6 +94,7 @@ export interface WorkstationProfilesTable {
   profile_type: ColumnType<'shared', 'shared' | undefined, 'shared'>;
   is_default: ColumnType<boolean, boolean | undefined, boolean>;
   status: ColumnType<ProfileStatus, ProfileStatus | undefined, ProfileStatus>;
+  present: ColumnType<boolean, boolean | undefined, boolean>;
   description: ColumnType<string | null, string | null | undefined, string | null>;
   discovered_at: Generated<Date>;
   updated_at: ColumnType<Date, Date | undefined, Date>;

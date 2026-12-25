@@ -67,8 +67,7 @@ def test_pam_channel_end_to_end(tmp_path):
     from nfc_agent.infra.ipc import PamServer
 
     gate = AuthGate()
-    consumed = []
-    server = PamServer(gate, tmp_path / "pam.sock", on_consumed=consumed.append)
+    server = PamServer(gate, tmp_path / "pam.sock")
     server.start()
 
     def ask(user):
@@ -81,7 +80,7 @@ def test_pam_channel_end_to_end(tmp_path):
     gate.stage("e1", "student")
     reply = ask("student")
     if expected_root:
-        assert reply == "GRANTED student" and consumed == ["student"]
+        assert reply == "GRANTED student"
     else:
         assert reply == "DENIED not_root"  # non-root peers are refused (SO_PEERCRED)
 

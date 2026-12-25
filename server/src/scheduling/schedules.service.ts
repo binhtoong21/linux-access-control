@@ -314,9 +314,9 @@ export class SchedulesService {
       await sql<Machine>`
         SELECT w.id, w.mqtt_identity, w.zone_id,
           (SELECT p.os_username FROM workstation_profiles p
-            WHERE p.workstation_id = w.id AND p.is_default AND p.status = 'enabled') AS default_profile,
+            WHERE p.workstation_id = w.id AND p.is_default AND p.status = 'enabled' AND p.present) AS default_profile,
           coalesce((SELECT array_agg(p.os_username::text) FROM workstation_profiles p
-            WHERE p.workstation_id = w.id AND p.status = 'enabled'), '{}') AS profiles
+            WHERE p.workstation_id = w.id AND p.status = 'enabled' AND p.present), '{}') AS profiles
         FROM workstations w
         WHERE w.status = 'enrolled'
         ORDER BY w.mqtt_identity

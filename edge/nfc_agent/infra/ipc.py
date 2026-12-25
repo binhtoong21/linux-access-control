@@ -96,9 +96,9 @@ def peer_uid(conn: socket.socket) -> int:
 class PamServer(threading.Thread):
     """Answers pam_nfc.so. Only root may ask (the display manager); anything else is refused (ADR-005)."""
 
-    def __init__(self, gate: AuthGate, path: Path = PAM_SOCKET, on_consumed: Callable[[str], None] | None = None):
+    def __init__(self, gate: AuthGate, path: Path = PAM_SOCKET):
         super().__init__(daemon=True, name="pam-server")
-        self._gate, self._path, self._on_consumed = gate, path, on_consumed
+        self._gate, self._path = gate, path
         self._srv = _bind_unix(path, 0o660)
 
     def run(self) -> None:
@@ -123,8 +123,6 @@ class PamServer(threading.Thread):
         if verb != "AUTH":
             return "DENIED bad_request"
         granted, value = self._gate.consume(user.strip())
-        if granted and self._on_consumed:
-            self._on_consumed(value)
         return f"GRANTED {value}" if granted else f"DENIED {value}"
 
 

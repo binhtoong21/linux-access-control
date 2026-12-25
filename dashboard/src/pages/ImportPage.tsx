@@ -90,6 +90,16 @@ export function ImportPage() {
     URL.revokeObjectURL(url);
   };
 
+  // Excel's plain "CSV" is not UTF-8: Vietnamese letters are already lost, importing would store broken names.
+  const acceptText = (text: string) => {
+    if (text.includes('\uFFFD')) {
+      setCsvText('');
+      setStatusError('Tệp không phải UTF-8 nên chữ tiếng Việt bị hỏng. Trong Excel, chọn Lưu thành → "CSV UTF-8 (Comma delimited)" rồi chọn lại tệp.');
+      return;
+    }
+    setCsvText(text);
+  };
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const gen = ++readGenRef.current;
     setApplyText(null);
@@ -111,7 +121,7 @@ export function ImportPage() {
       if (typeof file.text === 'function') {
         const text = await file.text();
         if (gen !== readGenRef.current) return;
-        setCsvText(text);
+        acceptText(text);
       } else {
         const text = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
@@ -120,7 +130,7 @@ export function ImportPage() {
           reader.readAsText(file);
         });
         if (gen !== readGenRef.current) return;
-        setCsvText(text);
+        acceptText(text);
       }
     } catch (e) {
       if (gen !== readGenRef.current) return;
@@ -230,6 +240,9 @@ export function ImportPage() {
           ; tệp lưu định dạng CSV UTF-8).
         </p>
         <ul className="text-sm text-ink-muted list-disc list-inside space-y-1">
+          <li>
+            Nhận cả tệp ngăn cách bằng dấu <code className="font-mono text-xs">;</code> của Excel và tên cột tiếng Việt: MSSV hoặc Mã số, Họ và tên, Nhóm hoặc Lớp, UID thẻ.
+          </li>
           <li>Chạy lại cùng tệp không tạo trùng.</li>
           <li>Chỉ thêm vào nhóm, không bỏ ai khỏi nhóm.</li>
           <li>Thẻ đang thuộc người khác sẽ báo lỗi, không bị chuyển.</li>

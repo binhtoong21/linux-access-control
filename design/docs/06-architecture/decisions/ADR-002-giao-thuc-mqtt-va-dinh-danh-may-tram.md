@@ -53,7 +53,7 @@ Tài liệu này ghi nhận các quyết định kiến trúc chuẩn hóa kênh
   - Xác thực 2 chiều (Mutual TLS): Máy trạm xác thực đúng Broker máy chủ; Broker xác thực máy trạm qua chứng chỉ Client Certificate Ed25519 được ký bởi CA nội bộ.
   - Định danh máy gắn chặt với Common Name (`CN = mqtt_identity`, ví dụ `ws-01`; trong tài liệu này `workstation_id` ở topic/payload chính là `mqtt_identity`), ánh xạ tự động vào biến `%u` của Mosquitto ACL.
   - Phân tách đọc/ghi tuyệt đối, loại trừ hoàn toàn nguy cơ nghe lén hay can thiệp chéo giữa các máy trạm.
-  - Tận dụng LWT và User Properties của MQTT 5.
+  - Tận dụng User Properties của MQTT 5.
 - **Nhược điểm:** Cần xây dựng quy trình Đăng ký tự động (Auto-Enrollment CSR) để cấp phát chứng chỉ lần đầu.
 
 ---
@@ -78,7 +78,7 @@ flowchart TD
     end
 
     Agent -- "1. SUBSCRIBE (Read-Only)<br>lab/workstation/ws-01/snapshot<br>lab/workstation/ws-01/lease<br>lab/workstation/ws-01/command/#" --> ACL
-    Agent -- "2. PUBLISH (Write-Only)<br>lab/workstation/ws-01/hello<br>lab/workstation/ws-01/heartbeat<br>lab/workstation/ws-01/outbox<br>LWT: lab/workstation/ws-01/status" --> ACL
+    Agent -- "2. PUBLISH (Write-Only)<br>lab/workstation/ws-01/hello<br>lab/workstation/ws-01/heartbeat<br>lab/workstation/ws-01/outbox" --> ACL
 
     ACL -- "Định tuyến hợp lệ" --> Ops
     ACL -- "Định tuyến hợp lệ" --> Dist
@@ -102,9 +102,8 @@ Hệ thống phân tách tuyệt đối giữa luồng ĐỌC (Subscribe) và lu
 | **Máy trạm báo kết nối** | **Write-Only** (PUBLISH) | `pattern write lab/workstation/%u/hello` | Gửi báo cáo trạng thái khởi động / kết nối lại |
 | **Máy trạm báo sống** | **Write-Only** (PUBLISH) | `pattern write lab/workstation/%u/heartbeat` | Gửi nhịp tim định kỳ và phiên bản dữ liệu hiện hành |
 | **Máy trạm gửi kiểm toán** | **Write-Only** (PUBLISH) | `pattern write lab/workstation/%u/outbox` | Gửi các lô bản ghi AuditLog và sự kiện phiên |
-| **Máy trạm báo trạng thái** | **Write-Only** (PUBLISH) | `pattern write lab/workstation/%u/status` | Kênh xuất bản trạng thái online và Last Will (LWT) |
 
-> **Client của Server:** Server dùng một chứng chỉ riêng (`CN = nfc-server`) với quyền `read` trên `lab/workstation/+/hello|heartbeat|outbox|status` và `write` trên `lab/workstation/+/snapshot|lease|command/#`.
+> **Client của Server:** Server dùng một chứng chỉ riêng (`CN = nfc-server`) với quyền `read` trên `lab/workstation/+/hello|heartbeat|outbox` và `write` trên `lab/workstation/+/snapshot|lease|command/#`.
 >
 > **Thu hồi chứng chỉ (D-014, kiểm chứng tại [Spike S9](../../../../spike-results/s9-mosquitto-crl.md)):** Mosquitto bật `crlfile`. Khi Admin duyệt cài lại máy hoặc vô hiệu hóa máy, Server thêm serial cũ vào danh sách thu hồi, sinh lại CRL rồi **khởi động lại broker**. Không dùng riêng `SIGHUP`: S9 cho thấy `SIGHUP` chỉ chặn kết nối mới, còn kết nối đang mở bằng chứng chỉ đã thu hồi vẫn sống. Thu hồi theo serial nên chứng chỉ mới cùng CN `ws-01` vẫn kết nối bình thường. Hai điều kiện bắt buộc để CRL không tự khóa toàn hệ thống (S9 T4, T5): (1) CRL ký với hạn dài (`3650` ngày) và được Server sinh lại mỗi lần khởi động cùng một job hằng ngày, Dashboard cảnh báo khi `nextUpdate` còn dưới 30 ngày, vì CRL hết hạn làm broker từ chối **mọi** client; (2) tệp CRL luôn tồn tại (tạo rỗng ngay khi dựng CA) và được ghi tệp tạm rồi đổi tên, vì thiếu tệp thì broker không khởi động.
 >
@@ -114,7 +113,9 @@ Hệ thống phân tách tuyệt đối giữa luồng ĐỌC (Subscribe) và lu
 
 ---
 
-### 2. Chiến lược QoS, LWT và Cờ Retained
+### 2. Chiến lược QoS và Cờ Retained
+
+> Bản đầu có Last Will trên topic `status`. Đã bỏ (D-041): Server không dùng, heartbeat quyết định online/offline (BR-019).
 
 | Loại bản tin | Topic | QoS | Retain? | Lý do kỹ thuật |
 |---|---|:---:|:---:|---|
@@ -124,7 +125,6 @@ Hệ thống phân tách tuyệt đối giữa luồng ĐỌC (Subscribe) và lu
 | **Heartbeat** | `.../heartbeat` | **0** | `false` | Gửi định kỳ (30s). Nếu mất một nhịp do nghẽn mạng thì nhịp sau sẽ bù, không cần tốn chi phí ACK mạng của QoS 1. |
 | **Outbox Batch** | `.../outbox` | **1** | `false` | Dữ liệu kiểm toán bắt buộc giao nhận ít nhất một lần (At-least-once). |
 | **Outbox ACK** | `.../command/ack` | **1** | `false` | Xác nhận tin cậy từ Server để Agent an tâm xóa SQLite Outbox. |
-| **Last Will (LWT)** | `.../status` | **1** | `true` | Khi kết nối đứt đột ngột (rút dây mạng, sập nguồn), Broker tự publish payload `{"status": "offline", "reason": "connection_lost"}`. Khi Agent online, nó publish `{"status": "online"}` (retained) đè lên. |
 
 ---
 

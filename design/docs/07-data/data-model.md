@@ -154,6 +154,7 @@ erDiagram
 | `profile_type` | `VARCHAR(16)` | No | `'shared'` | `CHECK (profile_type IN ('shared'))` |
 | `is_default` | `BOOLEAN` | No | `false` | Nguồn sự thật cho profile mặc định của máy |
 | `status` | `VARCHAR(16)` | No | `'enabled'` | `CHECK (status IN ('enabled', 'disabled'))` |
+| `present` | `BOOLEAN` | No | `true` | Máy còn báo tài khoản này không; `false` = đã biến mất khỏi máy (D-041) |
 | `description` | `TEXT` | Yes | `NULL` | |
 | `discovered_at` | `TIMESTAMPTZ` | No | `now()` | Lần đầu Auto-Discovery báo cáo |
 | `updated_at` | `TIMESTAMPTZ` | No | `now()` | |
@@ -308,7 +309,7 @@ erDiagram
   - `CONSTRAINT chk_sessions_lifecycle CHECK ((status = 'active' AND ended_at IS NULL AND end_reason IS NULL AND end_source IS NULL) OR (status <> 'active' AND ended_at IS NOT NULL AND ended_at >= started_at AND end_reason IS NOT NULL AND end_source IS NOT NULL))`
   - `CREATE UNIQUE INDEX uq_sessions_active_ws ON sessions (workstation_id) WHERE status = 'active';` — Khi ingest `SessionStarted` mà máy còn phiên `active` khác, cùng savepoint server đóng phiên cũ (`abandoned`, `end_source = 'inferred'`, `ended_at = GREATEST(cũ.started_at, mới.started_at)`) rồi mới chèn phiên mới (D-015), nên chỉ mục này không bao giờ làm mất phiên mới.
   - `CREATE INDEX idx_sessions_ws_started ON sessions (workstation_id, started_at DESC);`
-  - Trigger `trg_sessions_immutable_terminal`: chặn `DELETE`; chặn `UPDATE` khi bản ghi đã kết thúc (`OLD.status <> 'active'`), **trừ đúng một trường hợp**: `OLD.end_source = 'inferred' AND NEW.end_source = 'reported'` (báo cáo thật đến muộn thay kết quả suy luận, INV-007, D-015). Bản ghi `reported` không đổi được nữa.
+  - Trigger `trg_sessions_immutable_terminal`: chặn `DELETE`; chặn `UPDATE` khi bản ghi đã kết thúc (`OLD.status <> 'active'`), **trừ đúng một trường hợp**: `OLD.end_source = 'inferred' AND NEW.end_source IN ('reported', 'reconstructed')` (báo cáo của Agent đến muộn thay kết quả suy luận, INV-007, D-015, D-041). Bản ghi do Agent báo không đổi được nữa.
 
 #### `audit_logs` (`INV-008`, `XINV-006`, `ADR-007`)
 | Column | Type | Nullable | Default | Mô tả & Ràng buộc |

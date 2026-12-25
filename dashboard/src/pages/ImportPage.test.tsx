@@ -162,6 +162,17 @@ describe('ImportPage', () => {
     expect(screen.getByText('Đăng ký mới')).toBeInTheDocument();
   });
 
+  it('refuses a file that is not UTF-8 instead of sending broken names', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn());
+    renderImportPage();
+    // "Nguyễn" as Excel's plain CSV writes it: one byte per letter.
+    const bytes = new Uint8Array([...'external_id,full_name\nSV001,Nguy'].map((c) => c.charCodeAt(0)).concat([0xea, 0x6e]));
+    await user.upload(screen.getByLabelText('Chọn tệp CSV'), new File([bytes], 'ansi.csv', { type: 'text/csv' }));
+    expect(await screen.findByText(/Tệp không phải UTF-8/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Kiểm tra' })).toBeDisabled();
+  });
+
   it('Áp dụng is disabled when result has errors', async () => {
     const user = userEvent.setup();
 

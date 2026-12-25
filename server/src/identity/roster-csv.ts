@@ -22,6 +22,38 @@ export class RosterFormatError extends Error {
   }
 }
 
+/** Header names people already have in their lists, compared without accents, case, spaces and punctuation. */
+const HEADER_ALIASES: Record<string, (typeof ROSTER_COLUMNS)[number]> = {
+  mssv: 'external_id',
+  maso: 'external_id',
+  masinhvien: 'external_id',
+  masosinhvien: 'external_id',
+  manguoidung: 'external_id',
+  hoten: 'full_name',
+  hovaten: 'full_name',
+  nhom: 'groups',
+  lop: 'groups',
+  uidthe: 'card_uid',
+  mathe: 'card_uid',
+};
+
+function columnOf(header: string): string {
+  const name = header.trim().toLowerCase();
+  const key = name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/[^a-z0-9]/g, '');
+  return Object.prototype.hasOwnProperty.call(HEADER_ALIASES, key) ? HEADER_ALIASES[key] : name;
+}
+
+/** Excel writes `;` instead of `,` where the comma is the decimal separator (Vietnamese Windows). The header decides. */
+function detectDelimiter(content: string): ',' | ';' {
+  const header = content.split(/\r\n|\r|\n/).find((line) => line.replace(/[\s,;]/g, '') !== '') ?? '';
+  const bare = header.replace(/"[^"]*"/g, '');
+  return bare.split(';').length > bare.split(',').length ? ';' : ',';
+}
+
 interface RawRecord {
   line: number;
   fields: string[];
@@ -33,6 +65,7 @@ function parseCsvRecords(text: string): RawRecord[] {
     content = content.slice(1);
   }
 
+  const delimiter = detectDelimiter(content);
   let pos = 0;
   let currentLine = 1;
   const records: RawRecord[] = [];
@@ -91,14 +124,14 @@ function parseCsvRecords(text: string): RawRecord[] {
         while (pos < content.length && (content[pos] === ' ' || content[pos] === '\t')) {
           pos++;
         }
-        if (pos < content.length && content[pos] !== ',' && content[pos] !== '\r' && content[pos] !== '\n') {
+        if (pos < content.length && content[pos] !== delimiter && content[pos] !== '\r' && content[pos] !== '\n') {
           throw new RosterFormatError(`unexpected character after a closing quote at line ${currentLine}`);
         }
       } else {
         // Unquoted field
         while (pos < content.length) {
           const ch = content[pos];
-          if (ch === ',' || ch === '\r' || ch === '\n') {
+          if (ch === delimiter || ch === '\r' || ch === '\n') {
             break;
           }
           field += ch;
@@ -113,7 +146,7 @@ function parseCsvRecords(text: string): RawRecord[] {
       }
 
       const nextChar = content[pos];
-      if (nextChar === ',') {
+      if (nextChar === delimiter) {
         pos++;
         if (pos === content.length) {
           fields.push('');
@@ -147,7 +180,7 @@ export function parseRoster(text: string): ParsedRoster {
   }
 
   const headerRecord = nonEmptyRecords[0];
-  const rawHeaders = headerRecord.fields.map((f) => f.trim().toLowerCase());
+  const rawHeaders = headerRecord.fields.map(columnOf);
 
   const seenHeaders = new Set<string>();
   for (const h of rawHeaders) {

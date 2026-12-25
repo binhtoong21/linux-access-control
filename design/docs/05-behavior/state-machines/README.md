@@ -47,7 +47,7 @@ stateDiagram-v2
 ```
 
 - Hello có `boot_id` khác lần trước thì phát `WorkstationRebooted` ở **mọi** trường hợp (cả `Offline → Online` lẫn `Online → Online` khi máy khởi động nhanh hơn ngưỡng offline), rồi vào đối soát bên dưới.
-- Phát hiện từ Last Will (nếu ADR chọn dùng) chỉ là gợi ý rút ngắn thời gian vào `Offline`; heartbeat vẫn là nguồn sự thật.
+- Không dùng Last Will của MQTT: chỉ heartbeat quyết định (D-041).
 - Máy chưa từng kết nối giữ `Offline` với `last_heartbeat` rỗng; dashboard hiển thị "chưa từng kết nối".
 
 ## 3b. Đối soát sau reboot (phía server, theo từng máy)

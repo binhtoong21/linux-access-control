@@ -1,4 +1,5 @@
-import { OutgoingMessage, SyncService } from '../../src/distribution/sync.service';
+import { SyncService } from '../../src/distribution/sync.service';
+import { OutgoingMessage } from '../../src/shared/outgoing-message';
 import { validateMessage } from '../../src/shared/contracts';
 import { deriveKm, verify } from '../../src/shared/crypto/crypto-v1';
 import { loadMasterKey } from '../../src/shared/crypto/uid-vault';
@@ -165,6 +166,10 @@ const NONCE = '7f3a9c1e5b2d4f60a8e1c3b5d7f90214';
       { os_username: 'labuser', is_default: false, status: 'enabled' },
       { os_username: 'student', is_default: true, status: 'enabled' },
     ]);
+    // labuser is no longer reported: kept, but marked as gone until the workstation reports it again (D-041).
+    const present = async () =>
+      Object.fromEntries((await q('SELECT os_username, present FROM workstation_profiles WHERE workstation_id = $1', [ws])).map((p) => [p.os_username, p.present]));
+    expect(await present()).toEqual({ exam: true, labuser: false, student: true });
     const events = await outboxEvents(api.pool, ws);
     expect(events[1]).toEqual({ event_type: 'WorkstationProfilesDiscovered', payload: { added: ['exam'] } });
     // A Hello does not carry these fields and keeps the last reported ones, but measures the clock itself.
@@ -172,6 +177,7 @@ const NONCE = '7f3a9c1e5b2d4f60a8e1c3b5d7f90214';
     expect(await status()).toMatchObject({ trust_state: 'Expired', last_apply_error: 'older_version', clock_skew_detected: true });
     await sync.handleHello('lab-a-01', hello({ snapshot_version: 1 }));
     expect((await status()).clock_skew_detected).toBe(false);
+    expect(await present()).toEqual({ exam: false, labuser: true, student: true });
   });
 
   it('sends the snapshot to a workstation that is behind, at most once a minute on heartbeats', async () => {

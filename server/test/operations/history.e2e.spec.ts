@@ -194,7 +194,11 @@ interface Audit {
     expect((await get<Page<unknown>>(`/sessions?user_id=${user}&status=active`)).items).toHaveLength(1);
     expect((await get<Page<unknown>>('/sessions?status=completed')).items).toHaveLength(0);
     expect((await get<Page<unknown>>(`/sessions?workstation_id=${ws2}`)).items).toHaveLength(0);
-    expect((await get<Page<unknown>>(`/sessions?from=${iso(T0 + 6)}`)).items).toHaveLength(0);
+    // The range asks who was using a machine then: this session started before it and is still running.
+    expect((await get<Page<unknown>>(`/sessions?from=${iso(T0 + 600)}&to=${iso(T0 + 660)}`)).items).toHaveLength(1);
+    expect((await get<Page<unknown>>(`/sessions?to=${iso(T0 + 5)}`)).items).toHaveLength(0);
+    expect((await get<Page<unknown>>(`/sessions?zone_id=${zone}`)).items).toHaveLength(1);
+    expect((await get<Page<unknown>>(`/sessions?zone_id=${randomUUID()}`)).items).toHaveLength(0);
     expect((await api.call('GET', '/sessions?status=gone')).status).toBe(400);
   });
 
@@ -240,7 +244,9 @@ interface Audit {
     expect(users.items.map((l) => [l.action, l.entity_id, l.admin.username])).toEqual([['user.create', user, 'root']]);
     expect(await auditActions(api.pool, user)).toEqual(['user.create']);
     const everything = await all<{ id: string; action: string }>('/admin-audit-logs', 2);
-    expect(everything.map((l) => l.action)).toEqual(['ingest_reject.resolve', 'card.register', 'user.create', 'zone.create', 'admin.bootstrap']);
+    // Compared as a set: the rows carry the database clock, which a container host may step back.
+    expect(everything.map((l) => l.action).sort()).toEqual(['admin.bootstrap', 'card.register', 'ingest_reject.resolve', 'user.create', 'zone.create']);
+    expect(new Set(everything.map((l) => l.id)).size).toBe(5);
     expect((await get<Page<unknown>>(`/admin-audit-logs?entity_id=${zone}`)).items).toHaveLength(1);
     expect((await get<Page<unknown>>(`/admin-audit-logs?admin_id=${api.adminId}`)).items).toHaveLength(5);
     expect((await api.call('GET', '/admin-audit-logs?entity_type=User!')).status).toBe(400);
