@@ -89,7 +89,7 @@ describe('snapshot content', () => {
       'profiles',
     ]);
     expect(parsed).toMatchObject({ schema: 'snapshot-v1', workstation_id: 'ws-01', version: 13, key_version: 2, created_at: 1793049300.5 });
-    expect(parsed.parameters).toEqual({ lease_duration_sec: 86400, warning_before_sec: 300, max_session_duration_sec: 43200 });
+    expect(parsed.parameters).toEqual({ lease_duration_sec: 604800, warning_before_sec: 300, max_session_duration_sec: 43200 });
   });
 
   it('sorts every list and turns weekdays into a mask', () => {

@@ -175,7 +175,7 @@ Một nơi duy nhất cho mọi tham số trước đây ghi "chốt sau". Giá 
 
 | Tham số | Giá trị | Ở đâu | Lý do / ghi chú |
 |---|---|---|---|
-| Thời lượng lease `D` | 24h | Server → snapshot/lease | Server sập < 1 ngày không ảnh hưởng; thu hồi thẻ có hiệu lực chậm nhất 1 ngày trên máy offline (ADR-001) |
+| Thời lượng lease `D` | 7 ngày | Server → snapshot/lease | Server sập qua một cuối tuần dài không ảnh hưởng; thu hồi thẻ có hiệu lực chậm nhất 7 ngày trên máy offline (ADR-001, D-040). Dashboard có hằng số `LEASE_HOURS` phải khớp |
 | `CLOCK_FLOOR_TOLERANCE` | 60s | Agent | D-018 |
 | `CLOCK_SKEW_WARN_THRESHOLD` | 60s | Agent | Chỉ cảnh báo |
 | Cảnh báo trước hết phiên `W` | 5 phút | Server → snapshot | Kịp lưu bài |
@@ -203,7 +203,9 @@ Một nơi duy nhất cho mọi tham số trước đây ghi "chốt sau". Giá 
 | MQTT Session Expiry | 1h | Agent | ADR-002 §3 |
 | Cửa sổ gộp thay đổi trước khi dựng snapshot | 2s | Server | Gộp sửa hàng loạt thành một version |
 | Reconcile định kỳ | 1h | Server | Lưới an toàn cho XINV-005 |
-| Kích thước snapshot tối đa | 1 MB | Server | ~vài nghìn user; vượt thì báo lỗi dựng snapshot |
+| Thử lại khi dựng snapshot lỗi | 1 phút | Server | D-039 |
+| Giữ lịch đã qua trong snapshot | 30 ngày | Server | D-039 |
+| Kích thước snapshot tối đa | 1 MB | Server | Khoảng 2.300 người trên một máy (đo ở D-039); vượt thì báo lỗi dựng snapshot |
 | Giữ snapshot cũ | 5 bản/máy | Server | `migrations.md` §4 |
 | Chứng chỉ máy / CA / CRL | 3 năm / 10 năm / 10 năm, CRL sinh lại hằng ngày | Server | ADR-002, S9 |
 | JWT Admin | 8h, HS256, không có refresh token | Server | `api.md` |

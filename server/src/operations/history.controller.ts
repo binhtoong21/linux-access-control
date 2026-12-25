@@ -39,6 +39,10 @@ class AuditLogsQuery extends RangeQuery {
   @IsString()
   @MaxLength(64)
   card_uid?: string;
+
+  @IsOptional()
+  @IsIn(['true'])
+  card_unowned?: 'true';
 }
 
 class SessionsQuery extends RangeQuery {
@@ -114,6 +118,7 @@ export class HistoryController {
       outcome: q.outcome,
       reason: q.reason,
       cardUid: q.card_uid,
+      cardUnowned: q.card_unowned === 'true',
     });
   }
 

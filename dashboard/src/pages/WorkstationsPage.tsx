@@ -21,6 +21,7 @@ import {
 const FLAG_LABELS: Record<WorkstationFlag, string> = {
   overdue_session: 'Quá giờ',
   stuck_sync: 'Kẹt đồng bộ',
+  snapshot_build_failed: 'Chưa gửi được thay đổi',
   apply_error: 'Lỗi áp snapshot',
   missing_profile: 'Thiếu profile',
   ingest_rejects: 'Nhật ký lỗi',

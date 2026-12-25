@@ -8,6 +8,8 @@ import { canonicalContent, contentHash, encodeSnapshot, SnapshotData } from './s
 
 /** 11-operations/deployment.md "Bảng Tham Số": older snapshots are only kept for troubleshooting. */
 export const SNAPSHOTS_KEPT = 5;
+/** "Bảng Tham Số": a schedule leaves the snapshot this long after its last day; until then a swipe says out_of_schedule. */
+export const ENDED_SCHEDULE_KEPT_DAYS = 30;
 
 export interface ReconcileResult {
   workstation_id: string;
@@ -64,6 +66,27 @@ export class SnapshotService {
 
   /** Reconcile(workstation) of schedule-sync.md: level-triggered, so calling it more often than needed is harmless. */
   async reconcile(workstationId: string): Promise<number | null> {
+    try {
+      return await this.build(workstationId);
+    } catch (err) {
+      await this.recordFailure(workstationId, err instanceof Error ? err.message : String(err));
+      throw err;
+    }
+  }
+
+  /** D-039: the workstation keeps its last good snapshot and lease, so the failure must be visible on the Dashboard. */
+  private async recordFailure(workstationId: string, error: string): Promise<void> {
+    try {
+      await sql`
+        INSERT INTO sync_states (workstation_id, build_error) VALUES (${workstationId}::uuid, ${error.slice(0, 500)})
+        ON CONFLICT (workstation_id) DO UPDATE SET build_error = EXCLUDED.build_error
+      `.execute(this.db);
+    } catch (err) {
+      this.logger.error(`could not record the failed build of ${workstationId}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  private async build(workstationId: string): Promise<number | null> {
     return this.db.transaction().execute(async (trx) => {
       // The row lock makes builds of one workstation sequential: versions follow the order the content was read in.
       const workstation = (
@@ -76,6 +99,7 @@ export class SnapshotService {
       const km = deriveKm(this.masterKey, workstation.mqtt_identity, workstation.key_version);
       const content = canonicalContent(await this.load(trx, workstation), km);
       const hash = contentHash(content);
+      await sql`UPDATE sync_states SET build_error = NULL WHERE workstation_id = ${workstationId}::uuid AND build_error IS NOT NULL`.execute(trx);
 
       const state = (
         await sql<{ newest_version: number; newest_hash: string | null; desired: number; acked: number }>`
@@ -132,6 +156,14 @@ export class SnapshotService {
     return results;
   }
 
+  private uidOf(c: CardRow): string {
+    try {
+      return this.vault.decrypt({ ciphertext: c.uid_encrypted, iv: c.uid_iv, authTag: c.uid_auth_tag, keyId: c.encryption_key_id });
+    } catch (err) {
+      throw new Error(`cannot decrypt the UID of card ${c.id} (key ${c.encryption_key_id}): ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
   /** INV-012: only what this workstation needs to decide a swipe. */
   private async load(db: Db, w: WorkstationRow): Promise<SnapshotData> {
     const schedules = (
@@ -141,6 +173,7 @@ export class SnapshotService {
                days_of_week, start_minute, end_minute, target_os_username
         FROM schedules
         WHERE status = 'enabled' AND (target_workstation_id = ${w.id}::uuid OR target_zone_id = ${w.zone_id}::uuid)
+          AND (valid_to IS NULL OR valid_to >= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - ${ENDED_SCHEDULE_KEPT_DAYS}::int)
       `.execute(db)
     ).rows;
     const groupIds = [...new Set(schedules.map((s) => s.subject_group_id).filter((g): g is string => g !== null))];
@@ -181,7 +214,7 @@ export class SnapshotService {
         id: c.id,
         user_id: c.user_id,
         status: c.status,
-        uid: this.vault.decrypt({ ciphertext: c.uid_encrypted, iv: c.uid_iv, authTag: c.uid_auth_tag, keyId: c.encryption_key_id }),
+        uid: this.uidOf(c),
       })),
       schedules: schedules.map((s) => ({
         id: s.id,

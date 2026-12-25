@@ -224,6 +224,21 @@ interface Wire {
     expect(await versions(ws2)).toEqual([1, 2, 21]);
   });
 
+  it('drops a schedule 30 days after its last day, with the people only it needs (D-039)', async () => {
+    const endedAgo = (days: number) =>
+      api.pool.query("UPDATE schedules SET valid_from = '2020-01-01', valid_to = (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - $2::int WHERE id = $1", [s2, days]);
+    await endedAgo(30);
+    await service.reconcile(ws1);
+    expect((await newest(ws1)).wire.schedules.map((s) => s.id)).toContain(s2);
+    await endedAgo(31);
+    await service.reconcile(ws1);
+    const { wire } = await newest(ws1);
+    expect(wire.schedules.map((s) => s.id)).not.toContain(s2);
+    expect(wire.users.map((u) => u.id)).not.toContain(u2);
+    await api.pool.query("UPDATE schedules SET valid_from = '2026-09-01', valid_to = NULL WHERE id = $1", [s2]);
+    await service.reconcile(ws1);
+  });
+
   it('issues nothing for a disabled or unknown workstation', async () => {
     expect(await service.reconcile(ws3)).toBeNull();
     expect(await service.reconcile('00000000-0000-4000-8000-000000000000')).toBeNull();
@@ -235,11 +250,12 @@ interface Wire {
     await api.pool.query("UPDATE cards SET uid_auth_tag = decode(repeat('00', 16), 'hex') WHERE id = $1", [c2]);
     // A real change for lab-b-01, which does not carry c2, so that it has something to issue.
     await api.pool.query("INSERT INTO workstation_profiles (workstation_id, os_username, display_name, is_default) VALUES ($1, 'student', 'Sinh viên', true)", [ws2]);
+    const before = await versions(ws1);
     const results = await service.reconcileAll();
     expect(results.map((r) => [r.mqtt_identity, r.version, typeof r.error])).toEqual([
       ['lab-a-01', null, 'string'],
       ['lab-b-01', 22, 'undefined'],
     ]);
-    expect(await versions(ws1)).toEqual([3, 4, 5, 6, 7]);
+    expect(await versions(ws1)).toEqual(before);
   });
 });

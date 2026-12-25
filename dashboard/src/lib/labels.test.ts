@@ -25,6 +25,7 @@ describe('labels lib', () => {
   describe('reasonLabel', () => {
     it('translates simple reasons', () => {
       expect(reasonLabel('unknown_card')).toBe('Thẻ chưa đăng ký');
+      expect(reasonLabel('unknown_card', null, true)).toBe('Không có trong danh sách của máy này');
       expect(reasonLabel('card_disabled')).toBe('Thẻ bị khóa');
       expect(reasonLabel('user_inactive')).toBe('Người dùng bị vô hiệu hóa');
       expect(reasonLabel('no_schedule')).toBe('Không có lịch ở máy này');

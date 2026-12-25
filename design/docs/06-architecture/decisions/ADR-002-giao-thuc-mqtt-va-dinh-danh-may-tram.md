@@ -359,7 +359,7 @@ sequenceDiagram
    - *Thao tác (kỹ thuật viên, quyền root trên máy):* `sudo nfc-agent reenroll`. Agent dừng kết nối MQTT, chuyển `identity/` cũ sang `identity.old.<unix_ts>/`, sinh cặp khóa Ed25519 mới và gửi yêu cầu đăng ký như lần đầu (Mục 3). Lệnh **không** đụng tới `audit_outbox`: nhật ký chưa gửi được gửi tiếp sau khi máy có chứng chỉ mới.
    - *Phía Server:* yêu cầu mới trùng MAC/`machine_id` với máy cũ nên tự mang cờ `duplicate_mac_detected` và `duplicate_of = ws-01`. Admin duyệt **cài lại máy `ws-01`**: cập nhật tại chỗ, `key_version + 1`, máy `disabled` trở lại `enrolled`. Lịch sử phiên, audit và lịch của `ws-01` giữ nguyên.
    - *Không có thao tác "gỡ khỏi danh sách thu hồi":* chứng chỉ đã thu hồi không bao giờ dùng lại được, vì máy có thể đã bị vô hiệu hóa do mất ổ cứng.
-   - *Hệ quả đã chấp nhận:* máy vừa bị vô hiệu hóa không kết nối được nữa nhưng vẫn cho quẹt thẻ theo snapshot cục bộ tới khi lease hết (tối đa `D = 24h`, ADR-001). Cần chặn ngay thì kỹ thuật viên tắt máy.
+   - *Hệ quả đã chấp nhận:* máy vừa bị vô hiệu hóa không kết nối được nữa nhưng vẫn cho quẹt thẻ theo snapshot cục bộ tới khi lease hết (tối đa `D = 7 ngày`, ADR-001). Cần chặn ngay thì kỹ thuật viên tắt máy.
 
 ---
 

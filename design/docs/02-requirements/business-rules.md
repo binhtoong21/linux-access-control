@@ -31,7 +31,7 @@ BR-XXX là quy tắc nghiệp vụ bất biến, độc lập công nghệ. Cộ
 1. **Kiểm tra dữ liệu & đồng hồ:** Chưa có snapshot, hoặc quá thời hạn tin cậy `trusted_until` (UTC), hoặc giờ hiện tại < mốc sàn đồng hồ `floor = last_sync_local_time - CLOCK_FLOOR_TOLERANCE` (với `CLOCK_FLOOR_TOLERANCE = 60s`, BR-006, BR-012, D-012) → từ chối `data_stale` (chi tiết `clock_invalid`).
 2. **Tra thẻ:** Tra thẻ theo `CardMatchKey` (tính từ UID theo ADR-007). Không có hoặc `unbound` → từ chối `unknown_card`. Trạng thái `disabled` → từ chối `card_disabled`.
 3. **Tra chủ thẻ:** Chủ thẻ mang trạng thái `inactive` → từ chối `user_inactive`.
-4. **Khớp Schedule theo đối tượng:** Lấy các Schedule `enabled` khớp user hoặc nhóm của user, và máy hoặc zone của máy. Rỗng → từ chối `no_schedule`.
+4. **Khớp Schedule theo đối tượng:** Lấy các Schedule `enabled` khớp user hoặc nhóm của user, và máy hoặc zone của máy. Rỗng → từ chối `no_schedule` (hiếm gặp: snapshot chỉ mang người có lịch ở máy, người khác nhận `unknown_card`, D-038).
 5. **Khớp khung giờ:** Lọc các Schedule có khung giờ chứa thời điểm hiện tại `now` trong cùng một ngày (D-011). Rỗng → từ chối `out_of_schedule`.
 6. **Xác định Profile đích (Agent-side resolve):** Tập hợp các `target_os_username` từ các Schedule khớp ở bước 5 (nếu Schedule không chỉ định thì lấy default profile của máy trạm).
    - Nếu tập hợp có từ 2 `os_username` khác nhau trở lên → từ chối `ambiguous_profile` (BR-016).

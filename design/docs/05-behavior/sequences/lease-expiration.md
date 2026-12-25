@@ -90,7 +90,7 @@ sequenceDiagram
 
 > **Đã chốt** tại [Bảng Tham Số](../../11-operations/deployment.md#bảng-tham-số). Danh sách dưới đây giữ lại để truy vết.
 
-- Thời lượng lease D (gợi ý mặc định 24h).
+- Thời lượng lease D (7 ngày, D-040).
 - Dung sai mốc sàn đồng hồ `CLOCK_FLOOR_TOLERANCE` (mặc định 60 giây).
 - Ngưỡng lệch đồng hồ cảnh báo `CLOCK_SKEW_WARN_THRESHOLD` (mặc định 60 giây).
 

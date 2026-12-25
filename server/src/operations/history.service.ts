@@ -24,6 +24,8 @@ export interface AuditFilter extends PageArgs, TimeRange {
   outcome?: string;
   reason?: string;
   cardUid?: string;
+  /** true: only swipes of cards that belong to nobody right now (what an admin can still register). */
+  cardUnowned?: boolean;
 }
 export interface SessionFilter extends PageArgs, TimeRange {
   workstationId?: string;
@@ -164,6 +166,9 @@ export class HistoryService {
       eq('a.outcome', f.outcome, 'text'),
       eq('a.reason', f.reason, 'text'),
       cardIndex === undefined ? null : sql`a.card_uid_index = ${cardIndex}`,
+      f.cardUnowned
+        ? sql`a.card_uid_index IS NOT NULL AND NOT EXISTS (SELECT 1 FROM cards c WHERE c.uid_index = a.card_uid_index AND c.owner_id IS NOT NULL)`
+        : null,
       ...range('a.occurred_at', f),
       after(f.cursor, 'a.occurred_at', 'a.id', 'uuid'),
     ];

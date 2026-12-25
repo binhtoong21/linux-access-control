@@ -252,6 +252,7 @@ erDiagram
 | `acked_version` | `BIGINT` | No | `0` | Phiên bản Edge báo qua Hello/Heartbeat (`CHECK (acked_version >= 0)`). **Không** ràng buộc `acked_version <= desired_version`: sau khi khôi phục CSDL từ bản sao lưu, máy có thể báo version lớn hơn; khi đó server đặt `desired_version = max(desired_version, acked_version) + 1` và dựng lại snapshot (D-016) |
 | `desired_updated_at` | `TIMESTAMPTZ` | No | `now()` | Thời điểm `desired_version` cập nhật (để tính trạng thái suy diễn `InSync` / `PendingSync` / `Stuck`) |
 | `acked_at` | `TIMESTAMPTZ` | Yes | `NULL` | Lần gần nhất `acked_version` tăng |
+| `build_error` | `TEXT` | Yes | `NULL` | Lý do lần dựng snapshot gần nhất thất bại; `NULL` = dựng được (D-039) |
 
 #### `server_outbox` (Server Transactional Outbox — `XINV-005`, `schedule-sync.md`)
 | Column | Type | Nullable | Default | Mô tả & Ràng buộc |
@@ -441,7 +442,7 @@ erDiagram
 | `received_at` | `REAL` | No | `0` | Mốc Edge nhận snapshot (UTC) |
 | `trusted_until` | `REAL` | No | `0` | Mốc hết hạn tin cậy theo giờ máy: `max(cũ, giờ máy lúc nhận + lease_duration_sec)` (BR-006, D-018) |
 | `last_sync_local_time` | `REAL` | No | `0` | Giờ **của máy** lúc nhận snapshot mới hoặc gia hạn hợp lệ gần nhất, chỉ tiến; dùng tính `floor = last_sync_local_time - 60s` (D-018). Ghi cùng `trusted_until` theo Lease Persist Policy (ADR-003 Mục 5) |
-| `lease_duration_sec` | `INTEGER` | No | `86400` | Thời lượng lease D mặc định `24h` |
+| `lease_duration_sec` | `INTEGER` | No | `86400` | Thời lượng lease `D` do Server cấp (7 ngày, D-040); giá trị mặc định của cột không được dùng |
 | `warning_before_sec` | `INTEGER` | No | `300` | Thời gian cảnh báo trước hạn W = `5 phút` |
 | `max_session_duration_sec` | `INTEGER` | No | `43200` | Trần độ dài phiên tối đa (`12h`) |
 | `hmac_signature` | `TEXT` | No | `''` | Chữ ký snapshot đã thẩm định |

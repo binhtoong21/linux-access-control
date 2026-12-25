@@ -1,4 +1,4 @@
-import { OutboxWorker } from '../../src/distribution/outbox-worker';
+import { OutboxWorker, RETRY_FAILED_MS } from '../../src/distribution/outbox-worker';
 import { SnapshotService } from '../../src/distribution/snapshot.service';
 import { ApiContext, startSignedIn } from '../support/api';
 import { kyselyOn, TEST_DATABASE_URL } from '../support/db';
@@ -104,9 +104,20 @@ interface Health {
     expect(worker.failures()).toEqual(['lab-a-01']);
     expect(await health()).toMatchObject({ status: 'ok', warnings: ['snapshot_build_failed'] });
 
+    const machine = async () => json<{ flags: string[]; snapshot_build_error: string | null }>(await api.call('GET', `/workstations/${ws1}`), 200);
+    expect((await machine()).flags).toContain('snapshot_build_failed');
+    expect((await machine()).snapshot_build_error).toContain(card);
+
+    // D-039: retried after a minute, without any new event.
     await api.pool.query('UPDATE cards SET uid_auth_tag = $2 WHERE id = $1', [card, tag]);
-    expect((await worker.reconcileNow()).map((r) => [r.mqtt_identity, r.version])).toEqual([['lab-a-01', 3]]);
+    await worker.tick();
+    expect(worker.failures()).toEqual(['lab-a-01']);
+    const now = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + RETRY_FAILED_MS);
+    await worker.tick();
+    now.mockRestore();
     expect(worker.failures()).toEqual([]);
+    expect(await machine()).toMatchObject({ sync: { desired_version: 3 }, snapshot_build_error: null });
+    expect((await machine()).flags).not.toContain('snapshot_build_failed');
     expect((await health()).warnings).toEqual([]);
   });
 

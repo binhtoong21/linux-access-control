@@ -11,7 +11,7 @@
 | 3 | Snapshot mới không cắt phiên đang chạy (BR-010) | Rút ngắn hay tắt lịch không đăng xuất người đang ngồi; kéo dài lịch chỉ có tác dụng khi người đó quẹt lại |
 | 4 | Màn hình là xác nhận duy nhất của một lần quẹt (D-034) | Tiếng bíp/đèn xanh của đầu đọc chỉ báo đầu đọc thấy thẻ. Giữ thẻ tới khi màn hình phản hồi; không thấy gì thì quẹt lại |
 | 5 | Nhật ký xác định **người mở phiên**, không chứng minh người đang ngồi | Dùng nhật ký để tra cứu, không dùng làm bằng chứng điểm danh |
-| 6 | Mất kết nối không làm máy ngừng (lease 24h) | Máy offline vẫn cho quẹt theo snapshot cuối tới khi lease hết; thu hồi thẻ tới máy offline chậm nhất 24h |
+| 6 | Mất kết nối không làm máy ngừng (lease 7 ngày) | Máy offline vẫn cho quẹt theo snapshot cuối tới khi lease hết; thu hồi thẻ tới máy offline chậm nhất 7 ngày |
 
 ## Đầu học kỳ
 
@@ -43,7 +43,7 @@ Giữ thẻ đặt yên tới khi màn hình hiện thông báo; không thấy g
 3. Cuối buổi: **Gỡ** thẻ dự phòng khỏi user (về `unbound`), trả về chỗ cất. Thẻ của chính họ không cần làm gì.
 
 ### Mất / hỏng thẻ
-Khóa thẻ (Thẻ → Khóa). Có hiệu lực ngay trên máy online, chậm nhất 24h trên máy offline (lease). Thẻ mới: đăng ký UID mới cho user. Nếu chưa biết UID của thẻ mới: cho người dùng quẹt thử một lần (ra `denied(unknown_card)`), rồi trên trang Thẻ chọn bản ghi đó trong danh sách lần quẹt thẻ lạ → Đăng ký cho user (FR-073).
+Khóa thẻ (Thẻ → Khóa). Có hiệu lực ngay trên máy online, chậm nhất 7 ngày trên máy offline (lease); cần chặn ngay thì tắt máy. Thẻ mới: đăng ký UID mới cho user. Nếu chưa biết UID của thẻ mới: cho người dùng quẹt thử một lần (ra `denied(unknown_card)`), rồi trên trang Thẻ chọn bản ghi đó trong danh sách lần quẹt thẻ lạ → Đăng ký cho user (FR-073).
 
 ### Người dùng mới hoặc vừa được thêm vào nhóm nhưng bị từ chối
 Kiểm tra máy đó đã `in_sync` chưa. Máy chưa nhận snapshot mới thì chưa biết user mới (giới hạn của mô hình edge, D-033.6). Máy online sẽ nhận trong vài giây; máy offline thì phải khôi phục mạng.
@@ -57,8 +57,11 @@ Chỉ khi phòng trống: thêm một lịch tạm cho nhóm, một ngày (`vali
 ### Người dùng bỏ đi không đăng xuất
 Máy bận tới hết phiên; người khác quẹt sẽ bị từ chối `workstation_busy` (desktop đang mở hiện thông báo "máy đang có người dùng"). Cần giải phóng máy sớm: kỹ thuật viên vào bằng tài khoản quản trị cục bộ (TTY hoặc SSH) chạy `sudo loginctl terminate-user <profile>` (ví dụ `student`), hoặc khởi động lại máy. Agent tự kết thúc phiên và màn hình đăng nhập hiện lại. Dữ liệu chưa lưu của người cũ bị mất.
 
+### Greeter báo "Thẻ không dùng được trên máy này"
+Máy không có người này trong danh sách. Mở Lịch sử quẹt thẻ: có tên người thì họ vào nhầm máy hoặc chưa có lịch ở đó; không có tên thì thẻ chưa đăng ký.
+
 ### Greeter báo "Máy chưa thể nhận thẻ"
-Máy không còn dữ liệu tin cậy (`denied(data_stale)`): đã quá lease vì không nhận được lease mới > 24h, giờ máy bị lùi quá mốc sàn, hoặc máy chưa từng nhận snapshot. Máy từ chối mọi thẻ (fail-closed). Kiểm tra mạng của máy và trạng thái Server/broker; máy nhận lease ngay khi kết nối lại, không cần làm gì trên máy. Trong lúc chờ: kỹ thuật viên đăng nhập bằng mật khẩu (phím F2 ở màn hình đăng nhập, BR-004).
+Máy không còn dữ liệu tin cậy (`denied(data_stale)`): đã quá lease vì không nhận được lease mới > 7 ngày, giờ máy bị lùi quá mốc sàn, hoặc máy chưa từng nhận snapshot. Máy từ chối mọi thẻ (fail-closed). Kiểm tra mạng của máy và trạng thái Server/broker; máy nhận lease ngay khi kết nối lại, không cần làm gì trên máy. Trong lúc chờ: kỹ thuật viên đăng nhập bằng mật khẩu (phím F2 ở màn hình đăng nhập, BR-004).
 
 ### Greeter báo "Không tìm thấy đầu đọc thẻ" hoặc "Máy chưa sẵn sàng"
 - "Không tìm thấy đầu đọc thẻ": cắm lại đầu đọc; màn hình tự về chờ thẻ trong vài giây. Vẫn báo thì kiểm tra `pcscd`.
@@ -86,7 +89,7 @@ Máy không còn dữ liệu tin cậy (`denied(data_stale)`): đã quá lease v
 |---|---|
 | Cài lại / clone lại một máy | Clone master image (hoặc `sudo nfc-agent reenroll`) → Dashboard → Yêu cầu đăng ký: yêu cầu có cờ trùng → **Duyệt cài lại** |
 | Thay máy mới (khác MAC) | Máy mới gửi yêu cầu mới → Duyệt máy mới vào zone; máy cũ → **Vô hiệu hóa** (thu hồi chứng chỉ, D-024) |
-| Máy bị nghi xâm phạm / mất | Vô hiệu hóa ngay: máy mất kết nối broker, chỉ còn quẹt được tới khi lease hết (≤ 24h) |
+| Máy bị nghi xâm phạm / mất | Vô hiệu hóa ngay: máy mất kết nối broker, chỉ còn quẹt được tới khi lease hết (≤ 7 ngày), nên tắt máy nếu còn tiếp cận được |
 | Cập nhật Agent | `sudo apt install ./nfc-agent_<ver>_amd64.deb` ngoài giờ học; thử 1 máy trước. Rollback: cài lại bản `.deb` cũ |
 | Cơ chế phục hồi ổ đĩa mỗi lần khởi động (Deep Freeze, overlay…) | **Phải chừa** `/var/lib/nfc-agent`, `/etc/nfc-agent`, `/etc/machine-id` (D-033.7); nếu không, máy mất định danh hoặc mất nhật ký chưa gửi mỗi lần khởi động lại |
 | Làm master image mới | Theo checklist [Master Image](deployment.md#master-image-máy-trạm-checklist), nhất là mục 12 (xóa `machine-id` và `/var/lib/nfc-agent` trước khi clone) |
@@ -121,7 +124,7 @@ Dump phải đi cùng **đúng bộ khóa** đang dùng (UID mã hóa bằng kh�
 
 | Dấu hiệu | Máy nào | Làm gì |
 |---|---|---|
-| Cờ `apply_error`, chi tiết máy ghi `key_version_mismatch` | Máy được **cài lại** (duyệt cài lại) sau thời điểm sao lưu: máy giữ khóa thế hệ mới, CSDL chỉ biết thế hệ cũ, nên máy từ chối mọi snapshot và hết lease sau 24h | Trên máy: `sudo nfc-agent reenroll`; trên Dashboard: **Duyệt cài lại** yêu cầu có cờ trùng. Khi máy đã online và `in_sync`, trên máy chạy `sudo sh -c 'rm -rf /var/lib/nfc-agent/identity.old.*'` (dấu `*` phải do root mở rộng: `sudo rm -rf …*` âm thầm không xóa gì vì user thường không đọc được thư mục này). Bước này **bắt buộc**: chứng chỉ thế hệ mà máy dùng trước đó không có trong CSDL đã khôi phục, nên Server không thu hồi được; xóa khóa riêng của nó trên máy là cách duy nhất làm nó vô dụng |
+| Cờ `apply_error`, chi tiết máy ghi `key_version_mismatch` | Máy được **cài lại** (duyệt cài lại) sau thời điểm sao lưu: máy giữ khóa thế hệ mới, CSDL chỉ biết thế hệ cũ, nên máy từ chối mọi snapshot và hết lease sau 7 ngày | Trên máy: `sudo nfc-agent reenroll`; trên Dashboard: **Duyệt cài lại** yêu cầu có cờ trùng. Khi máy đã online và `in_sync`, trên máy chạy `sudo sh -c 'rm -rf /var/lib/nfc-agent/identity.old.*'` (dấu `*` phải do root mở rộng: `sudo rm -rf …*` âm thầm không xóa gì vì user thường không đọc được thư mục này). Bước này **bắt buộc**: chứng chỉ thế hệ mà máy dùng trước đó không có trong CSDL đã khôi phục, nên Server không thu hồi được; xóa khóa riêng của nó trên máy là cách duy nhất làm nó vô dụng |
 | Máy `enrolled` nhưng không bao giờ kết nối được; log Server có dòng `revoked certificate(s) kept from the existing CRL` | Máy đã **vô hiệu hóa** sau thời điểm sao lưu: CSDL cũ coi là còn hoạt động, nhưng chứng chỉ của nó vẫn bị thu hồi vì Server giữ mọi serial của tệp CRL đang có | **Vô hiệu hóa lại** máy đó trên Dashboard để trạng thái khớp thực tế |
 | Thẻ, user, lịch vừa sửa trước sự cố quay về như cũ | Thay đổi quản trị sau thời điểm sao lưu | Làm lại các thay đổi đó |
 
@@ -146,7 +149,7 @@ Không có đặt lại mật khẩu qua Dashboard. Trên máy chủ: `sudo bash
 | Giới hạn | Vì sao chấp nhận |
 |---|---|
 | Thay đổi chỉ có hiệu lực ở máy đã nhận snapshot | Mô hình edge thuần (D-001), đổi lại máy không phụ thuộc Server khi quẹt |
-| Thu hồi thẻ tới máy offline chậm tới 24h | Thời lượng lease (ADR-001) |
+| Thu hồi thẻ tới máy offline chậm tới 7 ngày | Thời lượng lease (ADR-001) |
 | Máy bận tới hết phiên khi người dùng bỏ đi | Không có phiên "treo" tự kết thúc theo không hoạt động; xử lý bằng kỹ thuật viên |
 | Lịch vẫn mở trong ngày nghỉ | Không có ngày ngoại lệ (D-033.9) |
 | Tiếng bíp đầu đọc không phải xác nhận | D-034 |

@@ -192,6 +192,10 @@ interface Detail extends Summary {
     expect(disabled.status).toBe('disabled');
     // The schedule on Lab A uses the default profile, which is now disabled.
     expect((await json<Detail>(await api.call('GET', `/workstations/${ws1}`), 200)).flags).toEqual(['overdue_session', 'missing_profile']);
+    // A schedule that is over needs no profile any more.
+    await api.pool.query("UPDATE schedules SET valid_from = '2020-01-01', valid_to = '2020-01-31'");
+    expect((await json<Detail>(await api.call('GET', `/workstations/${ws1}`), 200)).flags).toEqual(['overdue_session']);
+    await api.pool.query("UPDATE schedules SET valid_from = '2026-09-01', valid_to = NULL");
     expect(await outboxEvents(api.pool, ws1)).toEqual([
       { event_type: 'WorkstationProfileConfigured', payload: { os_username: 'exam', before: { is_default: false }, after: { is_default: true } } },
       { event_type: 'WorkstationProfileConfigured', payload: { os_username: 'exam', before: { status: 'enabled' }, after: { status: 'disabled' } } },

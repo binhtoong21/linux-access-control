@@ -54,7 +54,7 @@ export function getVnDateString(d: Date = new Date()): string {
 
 const REASON_OPTIONS = [
   { value: '', label: 'Tất cả lý do' },
-  { value: 'unknown_card', label: 'Thẻ chưa đăng ký (unknown_card)' },
+  { value: 'unknown_card', label: 'Thẻ lạ với máy (unknown_card)' },
   { value: 'card_disabled', label: 'Thẻ bị khóa (card_disabled)' },
   { value: 'user_inactive', label: 'Người dùng bị vô hiệu hóa (user_inactive)' },
   { value: 'no_schedule', label: 'Không có lịch ở máy này (no_schedule)' },
@@ -481,7 +481,7 @@ export function AuditTab({
 
                       {/* Lý do */}
                       <TD className="text-ink">
-                        {reasonLabel(log.reason, log.detail)}
+                        {reasonLabel(log.reason, log.detail, log.user !== null)}
                       </TD>
 
                       {/* Profile */}
@@ -510,7 +510,7 @@ export function AuditTab({
                             )}
                           </>
                         )}
-                        {log.reason === 'unknown_card' && (
+                        {log.reason === 'unknown_card' && !log.user && (
                           <Link
                             to="/cards"
                             className="text-xs text-accent hover:underline font-medium"

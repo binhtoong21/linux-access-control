@@ -129,7 +129,7 @@ export function CardsPage() {
     isFetching: isFetchingLogs,
   } = useQuery({
     queryKey: ['audit-logs', { reason: 'unknown_card' }],
-    queryFn: () => listAuditLogs({ reason: 'unknown_card', limit: 20 }),
+    queryFn: () => listAuditLogs({ reason: 'unknown_card', card_unowned: true, limit: 20 }),
   });
 
   const unknownCards = auditData?.items ?? [];

@@ -180,6 +180,30 @@ const T0 = 1793048000;
     ]);
   });
 
+  it('names the owner of a registered card the workstation does not know (D-038)', async () => {
+    const other = ((await (await api.call('POST', '/users', { external_id: 'SV777', full_name: 'Phạm Thị D' })).json()) as { id: string }).id;
+    const otherCard = ((await (await api.call('POST', '/cards', { uid: '04112233445566', user_id: other })).json()) as { id: string }).id;
+    const now = Date.now() / 1000;
+    const nobody = { outcome: 'denied', reason: 'unknown_card', card_uid: '04112233445566', user: null, card: null, target_os_username: null, matched_schedule_ids: [] };
+    const wrongRoom = swipe(nobody, now + 5);
+    const beforeRegistered = swipe(nobody, now - 3600);
+    const raw = batch([wrongRoom, beforeRegistered]);
+    expect(await ingest.handleOutbox('lab-a-01', raw, signBatch('lab-a-01', raw))).toMatchObject({ applied: 2 });
+    const row = async (entry: string) => (await q('SELECT reason, user_snapshot, card_snapshot FROM audit_logs WHERE entry_id = $1', [entry]))[0];
+    expect(await row(wrongRoom.entry_id)).toEqual({
+      reason: 'unknown_card',
+      user_snapshot: { id: other, external_id: 'SV777', full_name: 'Phạm Thị D' },
+      card_snapshot: { id: otherCard, status: 'active' },
+    });
+    // The card was registered after this swipe: whose it was then is not known.
+    expect(await row(beforeRegistered.entry_id)).toEqual({ reason: 'unknown_card', user_snapshot: null, card_snapshot: null });
+    // Neither is offered for registration any more; the card nobody owns still is.
+    const free = (await (await api.call('GET', '/audit-logs?reason=unknown_card&card_unowned=true')).json()) as { items: { entry_id: string; user: unknown }[] };
+    expect(free.items.map((i) => i.entry_id)).not.toEqual(expect.arrayContaining([wrongRoom.entry_id]));
+    expect(free.items.map((i) => i.entry_id)).not.toEqual(expect.arrayContaining([beforeRegistered.entry_id]));
+    expect(free.items).toHaveLength(1);
+  });
+
   it('opens and closes a session from the reports of the workstation', async () => {
     const decision = swipe({}, T0 + 100);
     const id = randomUUID();

@@ -8,8 +8,8 @@ import { cardMatchKey, sign } from '../shared/crypto/crypto-v1';
 /** 11-operations/deployment.md "Bảng Tham Số": a larger snapshot is a build error, not something to publish. */
 export const SNAPSHOT_MAX_BYTES = 1024 * 1024;
 
-/** Sent to the Agent with every snapshot ("Bảng Tham Số": lease 24h, warning 5 min, longest session 12h). */
-export const SNAPSHOT_PARAMETERS = { lease_duration_sec: 86400, warning_before_sec: 300, max_session_duration_sec: 43200 } as const;
+/** Sent to the Agent with every snapshot ("Bảng Tham Số": lease 7 days, warning 5 min, longest session 12h). */
+export const SNAPSHOT_PARAMETERS = { lease_duration_sec: 7 * 86400, warning_before_sec: 300, max_session_duration_sec: 43200 } as const;
 
 const DAY_BITS: Readonly<Record<string, number>> = { MONDAY: 1, TUESDAY: 2, WEDNESDAY: 4, THURSDAY: 8, FRIDAY: 16, SATURDAY: 32, SUNDAY: 64 };
 

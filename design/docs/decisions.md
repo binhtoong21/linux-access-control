@@ -147,6 +147,37 @@ Admin được tắt profile đang là mặc định, hoặc để máy không c
 Yêu cầu cho Dashboard (M4): profile mặc định là nút chọn một (không bỏ chọn được); tắt profile đang là mặc định phải qua hộp xác nhận nêu rõ hệ quả.
 **Nguồn:** [08-api/api.md](08-api/api.md) "Zone và Máy trạm", FR-007, D-009, D-019.
 
+### D-040: Hạn tin cậy của dữ liệu trên máy là 7 ngày (sửa giá trị ở ADR-001, D-002)
+
+1. **Vấn đề của 24 giờ:** Server hỏng hoặc bị tắt từ chiều thứ Sáu thì sáng thứ Hai mọi máy đã hết hạn và từ chối mọi thẻ, trong khi người dùng không có mật khẩu. Hạn này hỏng đúng lúc cần quyết định tại máy nhất.
+
+| Lần đồng bộ cuối → lần dùng kế tiếp | Khoảng cách | D = 24h | D = 7 ngày |
+|---|---|---|---|
+| Tối thứ Ba → sáng thứ Tư | 9 giờ | dùng được | dùng được |
+| Chiều thứ Sáu → sáng thứ Hai | 62 giờ | từ chối | dùng được |
+| Chiều thứ Năm → sáng thứ Hai | 86 giờ | từ chối | dùng được |
+| Thứ Hai → thứ Hai tuần sau, cùng giờ trừ 2 giờ | 166 giờ | từ chối | dùng được |
+
+2. **Cái giá:** thẻ bị khóa, lịch bị bỏ và máy bị vô hiệu hóa còn hiệu lực tối đa 7 ngày trên **máy đang mất kết nối**, và chỉ trong khung giờ sẵn có của chủ thẻ. Máy online vẫn nhận thay đổi sau vài giây. Cần chặn ngay một máy mất kết nối thì tắt máy đó.
+3. Không chọn dài hơn: nghỉ Tết hoặc nghỉ hè thì máy bật lại sẽ tự đồng bộ trước khi dùng, còn máy không bao giờ liên lạc được thì phải dừng (D-002).
+4. Đổi giá trị làm nội dung snapshot đổi, nên sau khi nâng cấp Server mọi máy nhận một version mới. Agent không phải nâng cấp.
+
+### D-039: Server không dựng được snapshot thì phải báo ở từng máy; lịch đã qua rời snapshot sau 30 ngày (bổ sung D-023)
+
+1. **Lỗi dựng hiện ở từng máy.** Trước đây máy vẫn báo "đã đồng bộ" với bản cũ, nên khóa thẻ không có tác dụng mà không ai biết. Server lưu lý do ở `sync_states.build_error`, bật cờ `snapshot_build_failed` và thử lại mỗi phút thay vì chờ thay đổi kế tiếp.
+2. **Vẫn gia hạn lease cho bản cũ.** Ngừng gia hạn sẽ biến một dòng dữ liệu lỗi thành cả phòng không đăng nhập được. Máy đang giữ bản cũ hơn bản mới nhất dựng được thì vẫn được gửi bản đó.
+3. **Lịch rời snapshot 30 ngày sau ngày cuối,** cùng người và thẻ chỉ nó cần, để dữ liệu không phình qua từng học kỳ. Trong 30 ngày đó người dùng còn nhận đúng lý do `out_of_schedule`. Lịch đã qua cũng không còn gây cờ `missing_profile`.
+4. **Dung lượng đo được (2026-12-26):** 500 người chiếm 213 KB, 2.000 người 853 KB; giới hạn 1 MB chứa khoảng 2.300 người **trên một máy**.
+
+**Bằng chứng (máy chủ thử + vm2, 2026-12-26):** làm hỏng dữ liệu một thẻ rồi đổi trạng thái thẻ thì cờ bật trong vòng 5 giây, máy giữ bản cũ; sửa dữ liệu lại thì tự hết sau 57 giây mà không cần thay đổi nào khác.
+
+### D-038: Thẻ đã đăng ký nhưng không có trên máy: giữ `unknown_card`, Server bổ sung chủ thẻ (làm rõ INV-012, FR-010, FR-073)
+
+1. Snapshot chỉ chứa người có lịch ở máy đó (INV-012), nên người vào nhầm phòng nhận `unknown_card`, không phải `no_schedule`. Giữ nguyên: đưa mọi người dùng xuống mọi máy chỉ để có câu báo đẹp hơn là không đáng.
+2. **Màn hình không nói thẻ chưa đăng ký** vì máy không biết điều đó. Câu mới: "Thẻ không dùng được trên máy này", kèm "Xem lại lịch và vị trí máy, hoặc hỏi người quản lý".
+3. **Server điền chủ thẻ vào bản ghi lúc nhận** bằng blind index, nên lần quẹt nằm trong lịch sử của đúng người. Thẻ có thay đổi sau thời điểm quẹt thì để trống, vì không chắc lúc đó thẻ của ai.
+4. Danh sách "Thẻ vừa quẹt chưa đăng ký" chỉ còn thẻ hiện không thuộc về ai (`card_unowned=true`).
+
 ### D-037: Đổi người giữa hai phiên: dọn tiến trình ở mọi lần đăng xuất và trước mọi lần đăng nhập, không mất lượt quẹt khi greeter chưa sẵn sàng (sửa phần hiện thực của ADR-005 §4, ADR-008)
 
 1. **Đăng xuất cũng phải dọn.** Ubuntu để `KillUserProcesses=no`, nên tiến trình nền của người trước còn sống 11–16 giây sau khi đăng xuất. Ai vào trong khoảng đó dùng chung UID với chúng, và `logind` cũng không dọn nữa. Agent chạy Two-Phase Teardown khi thấy desktop biến mất, và phiên chỉ đóng `user_logout` khi đã dọn sạch (INV-017).

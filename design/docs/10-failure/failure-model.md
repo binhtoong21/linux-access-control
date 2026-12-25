@@ -31,7 +31,7 @@
 | # | Thành phần | Hỏng thế nào | Ảnh hưởng | Khả năng | Mức độ | Xử lý | Nguồn |
 |---|---|---|---|---|---|---|---|
 | N1 | Mạng / broker | Mất kết nối < D | Không ảnh hưởng quẹt thẻ | Trung bình | Thấp | Edge quyết định cục bộ; outbox đẩy sau; kết nối lại có backoff 1s → 60s (chưa có jitter, D-027.8) | NFR-A01, `reconnect.md`, S6 |
-| N2 | Mạng / broker | Mất kết nối > D (24h) | Máy từ chối mọi thẻ `data_stale(lease_expired)` | Thấp | Cao | Thiết kế có chủ đích (fail-closed, D-002); đường dự phòng vẫn dùng được; có mạng lại thì tự hồi phục ngay | ADR-001 |
+| N2 | Mạng / broker | Mất kết nối > D (7 ngày) | Máy từ chối mọi thẻ `data_stale(lease_expired)` | Thấp | Cao | Thiết kế có chủ đích (fail-closed, D-002); đường dự phòng vẫn dùng được; có mạng lại thì tự hồi phục ngay | ADR-001 |
 | N3 | Broker | 40 máy kết nối lại cùng lúc | Nghẽn broker | Trung bình | Thấp | Backoff mũ của paho 1s → 60s; jitter [0.8, 1.2] của ADR-002 §6 chưa hiện thực, chấp nhận ở quy mô ~40 máy (D-027.8) | ADR-002 §6, D-027 |
 | N4 | CRL | Hết hạn hoặc thiếu tệp | Broker từ chối **mọi** máy / không khởi động | Thấp | Cao | CRL hạn 10 năm, sinh lại khi Server khởi động và hằng ngày, cảnh báo < 30 ngày; tệp luôn tồn tại, ghi nguyên tử | **S9**, D-014.5 |
 | N5 | Broker | Khởi động lại sau thu hồi chứng chỉ | Mọi máy mất kết nối vài giây | Thấp (vài lần/học kỳ) | Thấp | Máy tự kết nối lại; quẹt thẻ không gián đoạn | S9 |
@@ -53,7 +53,7 @@
 
 | Thành phần | Phụ thuộc cứng | Phụ thuộc mềm | Khi phụ thuộc mềm hỏng |
 |---|---|---|---|
-| Quẹt thẻ tại máy | Agent, `edge.db`, `identity/`, đầu đọc, đồng hồ máy hợp lý | Broker, Server | Chạy tiếp tới `trusted_until` (D = 24h) |
+| Quẹt thẻ tại máy | Agent, `edge.db`, `identity/`, đầu đọc, đồng hồ máy hợp lý | Broker, Server | Chạy tiếp tới `trusted_until` (D = 7 ngày) |
 | Đường mật khẩu dự phòng | LightDM, `pam_unix` | Agent, Custom Greeter | Không phụ thuộc Agent; greeter chuẩn thay thế khi Custom Greeter hỏng |
 | Agent ⇄ Server | Broker, CRL hợp lệ, chứng chỉ máy | — | — |
 | Dashboard | API, PostgreSQL | Broker | Vẫn quản trị được; trạng thái máy cũ dần |
@@ -64,7 +64,7 @@
 
 | Pattern | Áp dụng | Cấu hình |
 |---|---|---|
-| Local-first / lease | Quyết định đăng nhập ở Edge | D = 24h (ADR-001) |
+| Local-first / lease | Quyết định đăng nhập ở Edge | D = 7 ngày (ADR-001, D-040) |
 | Transactional outbox | Server: thay đổi → dựng snapshot; Edge: nhật ký → server | `server_outbox`; `audit_outbox` + ACK lũy tiến |
 | Idempotent consumer | Ingest nhật ký, phiên, cảnh báo | Khóa `entry_id` |
 | Dead letter | Mục outbox lỗi | `ingest_rejects`, vẫn ACK |
@@ -96,7 +96,7 @@ Không làm chaos engineering có hệ thống; các tình huống hỏng hóc t
 | Custom Greeter hỏng | Tự rơi về greeter chuẩn; kỹ thuật viên sửa rồi `systemctl restart lightdm` | Tức thì (fallback) | — |
 | `edge.db` hỏng | Tự động khi Agent khởi động (D-017); kiểm tra cảnh báo `edge_db_recovered` | Tới khi máy online lại | Mục outbox không cứu được; cảnh báo báo số mục cứu được (`salvaged_outbox_entries`), số mục mất không xác định được |
 | Máy mất `identity/`, cài lại máy, bật lại máy đã vô hiệu hóa | `sudo nfc-agent reenroll` → Admin duyệt "cài lại" | Vài phút | 0 (outbox giữ nguyên) |
-| Server sập | Khởi động lại dịch vụ; reconcile tự chạy | Trong thời hạn lease (< 24h) thì không ảnh hưởng quẹt thẻ | 0 |
+| Server sập | Khởi động lại dịch vụ; reconcile tự chạy | Trong thời hạn lease (< 7 ngày) thì không ảnh hưởng quẹt thẻ | 0 |
 | Hỏng CSDL server | Khôi phục bản sao lưu gần nhất; khởi động; máy tự đồng bộ lại version (D-016) | Vài giờ | ≤ 24h nhật ký và thay đổi quản trị |
 | CRL sắp hết hạn (cảnh báo) | Khởi động lại Server hoặc chạy job sinh CRL | — | — |
 | Mất `master_key`/CA | Dựng CA mới, cập nhật `ca.pem` trong Master Image và trên mọi máy, đăng ký lại toàn bộ | 1–2 ngày | Không mất nhật ký đã lên server |
