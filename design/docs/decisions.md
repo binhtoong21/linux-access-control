@@ -147,12 +147,31 @@ Admin được tắt profile đang là mặc định, hoặc để máy không c
 Yêu cầu cho Dashboard (M4): profile mặc định là nút chọn một (không bỏ chọn được); tắt profile đang là mặc định phải qua hộp xác nhận nêu rõ hệ quả.
 **Nguồn:** [08-api/api.md](08-api/api.md) "Zone và Máy trạm", FR-007, D-009, D-019.
 
+### D-043: Không thay phiên theo tín hiệu nhàn rỗi (giữ nguyên D-006.1, BR-008)
+
+**Đề xuất đã xét:** máy không ai chạm vào 20 phút và có người hợp lệ khác quẹt thì cho người đó vào, đóng phiên cũ.
+
+**Đã thử (vm2, 2026-12-26, GNOME thật trên X11, `idle-delay` rút còn 15 giây, mỗi ca một lần):**
+
+| Tình huống | `IdleHint` của logind |
+|---|---|
+| Vừa có thao tác; sau 11 giây | `no` |
+| 19 giây không thao tác | `yes` |
+| Chạm chuột trở lại | `no` sau 1 giây |
+| Ứng dụng xin giữ máy thức (như khi phát video), 20 giây không thao tác | `no` |
+| Chương trình đang chạy ở nền, không ai thao tác | `yes` |
+| Người dùng đặt `idle-delay` = 0 | luôn `no` |
+
+**Quyết định:** không làm. Tín hiệu đúng về việc có ai chạm vào máy hay không, nhưng không phân biệt được máy bị bỏ quên với người đang chờ chương trình chạy, hoặc rời chỗ khi bài chưa lưu. Đóng phiên lúc đó làm mất bài, nặng hơn việc người sau phải đổi máy. Người dùng cũng tự tắt được tín hiệu.
+
+**Cách xử lý vẫn dùng:** desktop đang mở hiện thông báo khi có người khác quẹt (D-033.3), trang Tổng quan cho thấy máy còn trống và ai đang giữ máy, kỹ thuật viên giải phóng máy theo `pilot-runbook.md`.
+
 ### D-042: Trả lại cấu hình của profile dùng chung trước mỗi lần đăng nhập, giữ nguyên bài làm (sửa D-009.4, BR-009, ADR-004 §3, ADR-008 §2.6)
 
 **Vấn đề:** home dùng chung giữ cả cấu hình của người trước. Một mục tự khởi động, một dòng trong `.bashrc` hay một dịch vụ `systemd --user` để lại sẽ chạy trong phiên của mọi người vào sau, dưới tên của họ. D-037 chỉ dọn tiến trình nên không chặn được. Trình duyệt còn đăng nhập sẵn cũng nằm ở phần này.
 
 1. **Ranh giới:** *cấu hình* là mọi mục ẩn ở gốc home (`.config`, `.local`, `.bashrc`, `.mozilla`, `.ssh`…) cùng `snap/` và `bin/`. *Bài làm* là mọi tệp và thư mục còn lại (`Desktop`, `Documents`…), không bao giờ bị đụng tới, kể cả mục ẩn bên trong chúng.
-2. **Chỉ bật khi có bản mẫu.** Kỹ thuật viên chuẩn bị home, đăng xuất rồi chạy `sudo nfc-agent home-template save <profile>`. Máy không có bản mẫu giữ nguyên hành vi cũ. Bản mẫu nằm ở `/var/lib/nfc-home-template/`, root ghi, profile chỉ đọc.
+2. **Tùy chọn, mặc định không bật.** Home dùng chung giữ nguyên giữa hai người vẫn là lập trường cho phòng thực hành (D-009.4): giảng viên và sinh viên chỉnh công cụ ngay trong home, trả lại bản mẫu sẽ làm mất các chỉnh sửa đó. Chỉ bật ở nơi cần môi trường sạch, ví dụ phòng thi. Để bật, kỹ thuật viên chuẩn bị home, đăng xuất rồi chạy `sudo nfc-agent home-template save <profile>`. Máy không có bản mẫu giữ nguyên hành vi cũ. Bản mẫu nằm ở `/var/lib/nfc-home-template/`, root ghi, profile chỉ đọc.
 3. **Thời điểm:** ngay sau khi Agent dọn xong tiến trình (D-037) và trước khi trao quyền cho PAM, nên không ai chen được vào giữa.
 4. **Chạy bằng chính tài khoản dùng chung** (`nfc-home@<profile>.service`), không phải root: người trước có đặt symlink hay đổi quyền thế nào cũng chỉ ảnh hưởng tệp của chính tài khoản đó. Agent vẫn `ProtectHome=read-only`.
 5. **Đổi tên trước, xóa sau.** Cấu hình cũ được chuyển sang một thư mục tạm rồi mới xóa trong lúc người sau đang đăng nhập, nên số lượng tệp người trước để lại không làm chậm lượt quẹt.
