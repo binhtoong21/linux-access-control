@@ -28,6 +28,8 @@ for icon in "$EDGE_DIR"/greeter/icons/*.svg; do
     install -Dm644 "$icon" "$ROOT/usr/lib/nfc-agent/icons/$(basename "$icon")"
 done
 install -Dm755 "$EDGE_DIR/greeter/lab-greeter-wrapper.sh" "$ROOT/usr/lib/nfc-agent/lab-greeter-wrapper.sh"
+install -Dm755 "$PACKAGING/nfc-home" "$ROOT/usr/lib/nfc-agent/nfc-home"
+install -Dm644 "$PACKAGING/nfc-home@.service" "$ROOT/lib/systemd/system/nfc-home@.service"
 install -Dm755 "$PACKAGING/debian/nfc-pam-config" "$ROOT/usr/lib/nfc-agent/nfc-pam-config"
 install -Dm644 "$PACKAGING/lab-greeter.desktop" "$ROOT/usr/share/xgreeters/lab-greeter.desktop"
 install -Dm644 "$PACKAGING/99-lab-greeter.conf" "$ROOT/usr/share/lightdm/lightdm.conf.d/99-lab-greeter.conf"

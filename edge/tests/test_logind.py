@@ -64,3 +64,11 @@ def test_polite_teardown_does_not_kill():
     run = Commands()
     result = logind(run, gone_after=3).teardown("student")
     assert result.clean and not result.used_sigkill and not any(c[0] == "pkill" for c in run.calls)
+
+
+def test_restoring_the_home_restarts_the_unit_of_that_account():
+    run = Commands()
+    assert logind(run).restore_home("student")
+    assert run.calls == [["systemctl", "restart", "nfc-home@student.service"]]
+    run.replies["restart"] = (1, "", "failed")
+    assert not logind(run).restore_home("student")

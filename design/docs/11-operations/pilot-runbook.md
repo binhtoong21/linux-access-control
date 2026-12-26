@@ -144,6 +144,9 @@ CRL không bao giờ thu hẹp: Server luôn giữ các serial đã có trong t�
 4. Khôi phục CSDL bằng lệnh ở mục trên: Server khởi động, ghi CRL hợp nhất, rồi broker được khởi động lại và nạp CRL đó. Sau đó làm theo bảng "Sau khi khôi phục". Thu hồi xảy ra sau bản sao lưu này không có trong CRL đã chép; xử lý theo bảng.
 5. Nếu không còn bộ khóa: cài mới, phát `ca.pem` mới vào master image và đăng ký lại mọi máy; thẻ phải đăng ký lại.
 
+### Đổi cấu hình chung của profile (thêm phần mở rộng, dấu trang…)
+Chỉnh trong phiên của profile rồi đăng xuất, và **trước khi có ai quẹt thẻ** chạy `sudo nfc-agent home-template save student` trên máy đó. Quẹt trước thì chỉnh sửa đã bị trả về bản mẫu cũ. Kiểm tra trong home không có thứ lạ trước khi lưu, vì bản mẫu áp dụng cho mọi người. Bỏ bản mẫu: `sudo nfc-agent home-template remove student`.
+
 ### Admin quên mật khẩu
 Không có đặt lại mật khẩu qua Dashboard. Trên máy chủ: `sudo bash /opt/nfc-server/current/deploy/create-admin.sh <username mới> "<tên>"`, đăng nhập bằng admin mới, vô hiệu hóa admin cũ nếu cần (Dashboard → Hệ thống). Nếu còn admin khác đăng nhập được thì người đó tạo tài khoản mới ngay ở trang Hệ thống.
 
@@ -156,4 +159,5 @@ Không có đặt lại mật khẩu qua Dashboard. Trên máy chủ: `sudo bash
 | Máy bận tới hết phiên khi người dùng bỏ đi | Không có phiên "treo" tự kết thúc theo không hoạt động; xử lý bằng kỹ thuật viên |
 | Lịch vẫn mở trong ngày nghỉ | Không có ngày ngoại lệ (D-033.9) |
 | Tiếng bíp đầu đọc không phải xác nhận | D-034 |
-| Dữ liệu home của profile dùng chung không tự xóa; trình duyệt có thể còn đăng nhập sẵn | Hệ thống là cổng kiểm soát truy cập, không quản lý dữ liệu người dùng (ADR-004) |
+| Bài làm trong home dùng chung không tự xóa, ai vào sau cũng mở được | Hệ thống là cổng kiểm soát truy cập, không quản lý dữ liệu người dùng (ADR-004) |
+| Thiết lập cá nhân, phần mở rộng tự cài và đăng nhập web mất sau mỗi phiên | Máy có bản mẫu home (D-042); đổi lại không ai để lại chương trình cho người sau |

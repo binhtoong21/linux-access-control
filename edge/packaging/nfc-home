@@ -1,0 +1,83 @@
+#!/bin/bash
+# Home of a shared account (D-042). `save` and `remove` are run by a technician through `nfc-agent home-template`;
+# `restore` runs as the shared account itself, in nfc-home@<account>.service, before every login.
+#
+# Settings = every hidden entry of the home, plus snap/ and bin/. That is where programs start by themselves and where
+# browsers keep people signed in. All other files and folders are somebody's work and are never touched.
+set -uo pipefail
+shopt -s nullglob dotglob
+
+TEMPLATES=${NFC_HOME_TEMPLATES:-/var/lib/nfc-home-template}
+# Belongs to one session, not to the template.
+SKIP=(.cache .Xauthority .ICEauthority .xsession-errors .xsession-errors.old .bash_history)
+
+die() { echo "nfc-home: $*" >&2; exit 1; }
+
+is_setting() { case $1 in .nfc-old.*) return 1 ;; .* | snap | bin) return 0 ;; *) return 1 ;; esac; }
+
+save() {
+    local user=$1 home gid entry skip names=()
+    [[ $(id -u) == 0 ]] || die 'run as root'
+    id -nG "$user" 2>/dev/null | grep -qw labstudent || die "$user is not a shared account (group labstudent)"
+    pgrep -u "$user" >/dev/null && die "$user still has processes running: log out first"
+    home=$(getent passwd "$user" | cut -d: -f6)
+    gid=$(id -g "$user")
+    cd "$home" || die "no home: $home"
+    for entry in *; do
+        is_setting "$entry" || continue
+        for skip in "${SKIP[@]}"; do [[ $entry == "$skip" ]] && continue 2; done
+        names+=("./$entry")
+    done
+    [[ ${#names[@]} -gt 0 ]] || die "$home has no settings to save"
+    install -d -m 0755 "$TEMPLATES"
+    # Readable by the account, writable by root only.
+    (umask 077 && tar --warning=no-file-ignored -cf "$TEMPLATES/$user.tar.new" "${names[@]}") || die 'tar failed'
+    chown "root:$gid" "$TEMPLATES/$user.tar.new" && chmod 0640 "$TEMPLATES/$user.tar.new" &&
+        mv -f "$TEMPLATES/$user.tar.new" "$TEMPLATES/$user.tar" || die 'could not store the template'
+    echo "Saved ${#names[@]} entries, $(du -h "$TEMPLATES/$user.tar" | cut -f1). $user gets these settings back before every login."
+}
+
+remove() {
+    [[ $(id -u) == 0 ]] || die 'run as root'
+    rm -f -- "$TEMPLATES/$1.tar"
+    echo "No template for $1: the home is left as it is between two people."
+}
+
+restore() {
+    local template old entry failed=0
+    template=$TEMPLATES/$(id -un).tar
+    [[ $(id -u) -ge 1000 && -O $HOME && $HOME != / ]] || die "refusing to touch ${HOME:-(no home)}"
+    [[ -r $template ]] || die "cannot read $template"
+    cd "$HOME" && chmod u+rwx . || die "cannot use $HOME"
+    # Renaming takes no time and no space, however much the last person left behind; deleting comes after the login.
+    old=$(mktemp -d ./.nfc-old.XXXXXX) || die 'cannot move the old settings away'
+    for entry in *; do
+        is_setting "$entry" || continue
+        [[ -d $entry && ! -L $entry ]] && chmod u+rwx "$entry" 2>/dev/null
+        mv -T -- "$entry" "$old/$entry" 2>/dev/null && continue
+        fusermount -uz -- "$entry" 2>/dev/null # a file system the last person mounted there
+        mv -T -- "$entry" "$old/$entry" || failed=1
+    done
+    if ! tar -xpf "$template"; then # disk full: make room first
+        discard
+        tar -xpf "$template" || failed=1
+    fi
+    [[ $failed == 0 ]] || die 'settings only partly restored'
+    [[ -z ${NOTIFY_SOCKET:-} ]] || systemd-notify --ready
+    discard
+}
+
+discard() {
+    local dir
+    for dir in .nfc-old.*; do
+        [[ -L $dir ]] || chmod -R u+rwX "$dir" 2>/dev/null
+        rm -rf -- "$dir"
+    done
+}
+
+case "${1:-} $#" in
+    'save 2') save "$2" ;;
+    'remove 2') remove "$2" ;;
+    'restore 1') restore ;;
+    *) die 'usage: nfc-home save|remove <account>' ;;
+esac

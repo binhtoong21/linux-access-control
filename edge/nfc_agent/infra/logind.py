@@ -135,6 +135,14 @@ class Logind:
                 return TeardownResult(True, True, self._mono() - start)
         return TeardownResult(False, True, self._mono() - start)
 
+    # ------------------------------------------------------------ settings of the shared account (D-042)
+    def restore_home(self, username: str) -> bool:
+        """Give the account its template settings back; succeeds at once when the machine has no template.
+
+        `restart`: the previous run may still be deleting old files, and `start` would then do nothing."""
+        result = self._run(["systemctl", "restart", f"nfc-home@{username}.service"])
+        return result.returncode == 0
+
     # ------------------------------------------------------------ desktop notification (ADR-005 / FR-012)
     def notify(self, username: str, title: str, body: str) -> None:
         """Send a desktop notification into the user's session bus.

@@ -63,8 +63,29 @@ Gom từ D-006, D-009, D-010, D-014, ADR-004, ADR-005, ADR-006, S7b, S10, S11.
 | 8 | Ổn định | Gỡ/tắt `snapd-desktop-integration` (S7b) |
 | 9 | Tài khoản dự phòng | Tài khoản quản trị cục bộ có mật khẩu cho kỹ thuật viên (BR-004, D-007.2) |
 | 10 | Đồng hồ | NTP bật, `Asia/Ho_Chi_Minh` |
-| 11 | Phần cứng (khuyến nghị) | Mật khẩu BIOS, khóa thứ tự boot (`threat-model.md`) |
+| 10b | Bản mẫu home | Đăng nhập profile dùng chung, chỉnh như ý (trình duyệt, VS Code), đăng xuất, rồi `sudo nfc-agent home-template save student`. Bỏ qua bước này thì cấu hình người trước để lại sẽ theo sang người sau (D-042). Phần mềm môn học cài ở `/opt`, không cài trong home |
+| 11 | Phần cứng và khởi động | Mật khẩu BIOS, khóa thứ tự boot, mật khẩu GRUB (bên dưới). Thiếu mật khẩu GRUB thì ai cũng sửa được dòng khởi động để vào root |
 | 12 | **Làm sạch trước khi clone** | Xóa `/etc/machine-id` (để trống), xóa `/var/lib/nfc-agent/` (gồm `identity/` và `edge.db`); **giữ** `ca.pem` |
+
+### Mật khẩu GRUB
+
+Máy vẫn tự khởi động không hỏi gì; chỉ sửa dòng khởi động, menu "Advanced options" và Memtest mới cần mật khẩu.
+
+```bash
+grub-mkpasswd-pbkdf2            # nhập mật khẩu, chép chuỗi grub.pbkdf2.sha512...
+sudo tee /etc/grub.d/01_password >/dev/null <<'EOF'
+#!/bin/sh
+cat <<'CFG'
+set superusers="root"
+password_pbkdf2 root grub.pbkdf2.sha512...
+CFG
+EOF
+sudo chmod 0700 /etc/grub.d/01_password
+sudo sed -i 's/^CLASS="--class gnu-linux/CLASS="--unrestricted --class gnu-linux/' /etc/grub.d/10_linux
+sudo update-grub && sudo grep "^menuentry 'Ubuntu'" /boot/grub/grub.cfg   # phải có --unrestricted
+```
+
+Dòng cuối không có `--unrestricted` thì **đừng khởi động lại**: máy sẽ dừng ở màn hình hỏi mật khẩu. Đã thử trên vm2 (Ubuntu 22.04, BIOS): máy tự lên bình thường; chưa thử nhập mật khẩu ở màn hình GRUB và chưa thử máy UEFI.
 
 ### Đóng gói Agent
 

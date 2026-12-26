@@ -125,6 +125,7 @@ def test_package_ships_every_greeter_file():
 SHELL_FILES = [
     PACKAGING / "build-deb.sh",
     PACKAGING / "nfc-agent",
+    PACKAGING / "nfc-home",
     *(PACKAGING / "debian" / name for name in ("postinst", "prerm", "postrm", "nfc-pam-config")),
     EDGE / "greeter" / "lab-greeter-wrapper.sh",
 ]

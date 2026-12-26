@@ -1,0 +1,15 @@
+[Unit]
+Description=Restore the settings of shared account %i (D-042)
+# No template: nothing to do, and starting the unit still succeeds.
+ConditionPathExists=/var/lib/nfc-home-template/%i.tar
+StartLimitIntervalSec=0
+
+[Service]
+# Ready once the settings are back; what the last person left is deleted after that, while the next one logs in.
+Type=notify
+NotifyAccess=all
+User=%i
+ExecStart=/usr/lib/nfc-agent/nfc-home restore
+TimeoutStartSec=8
+# The agent kills every process of the account before the next login, this one included.
+SuccessExitStatus=SIGTERM SIGKILL
