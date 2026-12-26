@@ -58,6 +58,9 @@ All text tokens exceed WCAG AA contrast (>= 4.5:1) against both `canvas` (#F6F7F
 - Order: system notices, what needs action, then one block per room. No charts, no totals beyond the one-line description.
 - A machine tile states its situation in words (name of the user, `Trống`, `Offline`, `Không nhận thẻ`). Color only repeats it.
 
+### User page
+- Order: the person, what they may do now and by which schedules, the last swipes, then cards and groups. A refused swipe says what to change, checked against the data as it is now.
+
 ### Forms
 - A field that is still empty is not an error: list what is missing next to the save button. Red is for values that are wrong.
 

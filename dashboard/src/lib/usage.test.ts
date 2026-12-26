@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Schedule, Session } from '../api/types';
 import { toCsv } from './csv';
-import { nextOccurrence, usageRows, windowOf } from './usage';
+import { usageRows, windowOf } from './usage';
+import { nextOccurrence } from './week';
 
 const schedule = (change: Partial<Schedule> = {}) =>
   ({ valid_from: '2026-09-01', valid_to: '2026-12-31', days_of_week: ['MONDAY', 'THURSDAY'], start_time: '07:30', end_time: '11:30', ...change }) as Schedule;

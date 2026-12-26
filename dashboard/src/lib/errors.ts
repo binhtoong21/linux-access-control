@@ -19,6 +19,8 @@ export function errorMessage(err: unknown): string {
         return 'Không thể đổi trạng thái thẻ từ trạng thái hiện tại.';
       case 'REFERENCED_BY_SCHEDULE':
         return 'Đang được lịch sử dụng, không xóa được. Sửa hoặc xóa lịch trước.';
+      case 'LAST_ACTIVE_ADMIN':
+        return 'Đây là tài khoản quản trị cuối cùng còn hoạt động, không vô hiệu hóa được.';
       case 'VALIDATION_ERROR':
         return 'Dữ liệu không hợp lệ: ' + (err.message || '');
       case 'NETWORK_ERROR':

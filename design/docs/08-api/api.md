@@ -43,7 +43,7 @@ Mọi request ghi (`POST`/`PUT`/`PATCH`/`DELETE`) từ Dashboard, kể cả `POS
 | GET | `/admins` | Danh sách admin | — | 200 `Admin[]` |
 | POST | `/admins` | Tạo admin | `{username, display_name, password}` | 201 `Admin`; 409 `DUPLICATE` |
 | POST | `/admins/{id}/disable` · `/enable` | Vô hiệu hóa / bật lại | — | 200 `Admin`; 409 `LAST_ACTIVE_ADMIN` nếu là admin `active` cuối cùng |
-| POST | `/admins/me/password` | Đổi mật khẩu của mình | `{current_password, new_password}` | 204 |
+| POST | `/admins/me/password` | Đổi mật khẩu của mình (phiên đã mở ở nơi khác không bị ngắt) | `{current_password, new_password}` | 204 |
 
 > `LAST_ACTIVE_ADMIN`: không cho vô hiệu hóa admin đang hoạt động cuối cùng, tránh hệ thống không còn ai quản trị được.
 
@@ -199,7 +199,7 @@ Quy ước chung của các danh sách trên (M3.3, D-026): trang `{items, next_
 ### Hệ thống
 | Method | Path | Mô tả | Response |
 |---|---|---|---|
-| GET | `/system/health` | Tình trạng Server: CSDL, kết nối broker, worker snapshot, hạn CRL | 200 `{db: "ok", mqtt: "ok", outbox_backlog: 0, crl_next_update: "2036-11-09T…", warnings: []}`; `warnings` có `crl_expiring` khi còn dưới 30 ngày (S9), `snapshot_build_failed` khi có máy không dựng được snapshot ở lần reconcile gần nhất (xem log server). `outbox_backlog` = số domain event chưa xử lý, `null` khi không đọc được. `mqtt` ∈ `ok`, `down`, `disabled` (`disabled` khi không cấu hình `MQTT_URL`); `mqtt: "down"` làm `status` thành `degraded` nhưng mã HTTP vẫn 200 (503 chỉ khi CSDL không trả lời) |
+| GET | `/system/health` | Tình trạng Server: CSDL, kết nối broker, worker snapshot, hạn CRL | 200 `{status: "ok", version: "0.1.0-12", db: "ok", mqtt: "ok", outbox_backlog: 0, crl_next_update: "2036-11-09T…", warnings: []}`; `warnings` có `crl_expiring` khi còn dưới 30 ngày (S9), `snapshot_build_failed` khi có máy không dựng được snapshot ở lần reconcile gần nhất (xem log server). `version` là phiên bản bundle đang cài (`dev` khi chạy từ mã nguồn). `outbox_backlog` = số domain event chưa xử lý, `null` khi không đọc được. `mqtt` ∈ `ok`, `down`, `disabled` (`disabled` khi không cấu hình `MQTT_URL`); `mqtt: "down"` làm `status` thành `degraded` nhưng mã HTTP vẫn 200 (503 chỉ khi CSDL không trả lời) |
 
 ## 6. Endpoint Đăng Ký Dành Cho Agent (ADR-002 §7)
 

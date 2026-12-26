@@ -9,9 +9,9 @@ import { errorMessage } from '../../lib/errors';
 import { endReasonLabel } from '../../lib/labels';
 import { DAYS, todayLocal } from '../../lib/schedule';
 import { formatTime } from '../../lib/time';
-import { nextOccurrence, type Person, type UsageRow, usageRows, windowOf } from '../../lib/usage';
+import { type Person, type UsageRow, usageRows, windowOf } from '../../lib/usage';
 import { useNow } from '../../lib/useNow';
-import { dayMonth, dayOfWeek, isDate, occursOn } from '../../lib/week';
+import { dayMonth, dayOfWeek, isDate, nextOccurrence, occursOn } from '../../lib/week';
 
 const PAGE = 200;
 

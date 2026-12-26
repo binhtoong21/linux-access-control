@@ -38,7 +38,7 @@ describe('GET /api/v1/system/health', () => {
     it('returns 200 with db ok', async () => {
       const res = await fetch(`${ctx.base}/api/v1/system/health`);
       expect(res.status).toBe(200);
-      expect(await res.json()).toMatchObject({ status: 'ok', db: 'ok', warnings: [] });
+      expect(await res.json()).toMatchObject({ status: 'ok', version: 'dev', db: 'ok', warnings: [] });
     });
   });
 });

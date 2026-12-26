@@ -1,6 +1,7 @@
 import { api } from './client';
 import type {
   Admin,
+  AdminAccount,
   AdminAction,
   ApproveEnrollmentBatchInput,
   ApproveEnrollmentNewInput,
@@ -53,6 +54,22 @@ export function logout(): Promise<void> {
 
 export function me(): Promise<Admin> {
   return api<Admin>('GET', '/auth/me');
+}
+
+export function listAdmins(): Promise<AdminAccount[]> {
+  return api<AdminAccount[]>('GET', '/admins');
+}
+
+export function createAdmin(input: { username: string; display_name: string; password: string }): Promise<AdminAccount> {
+  return api<AdminAccount>('POST', '/admins', input);
+}
+
+export function setAdminEnabled(id: string, enabled: boolean): Promise<AdminAccount> {
+  return api<AdminAccount>('POST', `/admins/${encodeURIComponent(id)}/${enabled ? 'enable' : 'disable'}`);
+}
+
+export function changeMyPassword(current_password: string, new_password: string): Promise<void> {
+  return api<void>('POST', '/admins/me/password', { current_password, new_password });
 }
 
 export function getHealth(): Promise<SystemHealth> {

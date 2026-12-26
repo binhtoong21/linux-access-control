@@ -86,4 +86,5 @@ Không gửi email/chat trong MVP (cảnh báo chủ động thuộc Extension, 
 | Phòng máy (theo Zone) | Online/offline, ai đang dùng, đồng bộ, các cờ ở trên (FR-042, FR-062) |
 | Nhật ký | Lọc theo user, máy, zone, thời gian, kết quả, UID (FR-072) |
 | Yêu cầu đăng ký | Duyệt máy, xử lý cờ trùng (FR-040) |
-| Hệ thống | `/system/health`: CSDL, broker, worker, hạn CRL |
+| Người dùng | Lịch đang áp dụng cho một người và các lần quẹt gần đây, kèm việc cần sửa khi bị từ chối (FR-022, FR-072) |
+| Hệ thống | `/system/health`: CSDL, broker, worker, hạn CRL, phiên bản; tài khoản quản trị (FR-082) |

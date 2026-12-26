@@ -136,6 +136,7 @@ describe('Layout component', () => {
     expect(screen.getByRole('link', { name: 'Lịch' })).toHaveAttribute('href', '/schedules');
     expect(screen.getByRole('link', { name: 'Zone' })).toHaveAttribute('href', '/zones');
     expect(screen.getByRole('link', { name: 'Duyệt máy' })).toHaveAttribute('href', '/enrollment');
+    expect(screen.getByRole('link', { name: 'Hệ thống' })).toHaveAttribute('href', '/system');
 
     // Menu button toggles mobile overlay
     const menuBtn = screen.getByRole('button', { name: 'Menu' });

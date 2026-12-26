@@ -48,6 +48,19 @@ export function occursOn(s: Schedule, date: string): boolean {
   return s.valid_from <= date && (s.valid_to === null || date <= s.valid_to) && s.days_of_week.includes(dayOfWeek(date));
 }
 
+/** The nearest day the schedule takes place, `step` days at a time, `from` itself excluded. */
+export function nextOccurrence(schedule: Schedule, from: string, step: 1 | -1): string | null {
+  // Outside the validity period, start looking from its edge.
+  let date = from;
+  if (step === 1 && date < schedule.valid_from) date = addDays(schedule.valid_from, -1);
+  if (step === -1 && schedule.valid_to !== null && date > schedule.valid_to) date = addDays(schedule.valid_to, 1);
+  for (let i = 0; i < 7; i++) {
+    date = addDays(date, step);
+    if (occursOn(schedule, date)) return date;
+  }
+  return null;
+}
+
 export interface PlacedSchedule {
   schedule: Schedule;
   start: number;

@@ -13,6 +13,7 @@ import {
   updateUser,
 } from '../api/endpoints';
 import { errorMessage } from '../lib/errors';
+import { UserAccess } from './users/UserAccess';
 import {
   Button,
   ConfirmDialog,
@@ -348,6 +349,8 @@ export function UserDetailPage() {
           </dl>
         )}
       </div>
+
+      <UserAccess user={user} />
 
       {/* Section Thẻ */}
       <div className="bg-surface border border-line rounded p-6 space-y-4">

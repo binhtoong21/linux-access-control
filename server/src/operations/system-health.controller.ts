@@ -1,11 +1,22 @@
 import { Controller, Get, Inject, Res } from '@nestjs/common';
 import type { Response } from 'express';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { Pool } from 'pg';
 import { PkiService } from '../device/pki.service';
 import { MqttGateway, MqttState } from '../distribution/mqtt-gateway';
 import { OutboxWorker } from '../distribution/outbox-worker';
 import { PG_POOL } from '../infra/database/database.module';
 import { Public } from '../shared/http/auth.decorators';
+
+/** The VERSION file at the root of an installed bundle, next to server/; `dev` when running from the repository. */
+const VERSION = ((): string => {
+  try {
+    return readFileSync(join(__dirname, '../../../VERSION'), 'utf8').trim();
+  } catch {
+    return 'dev';
+  }
+})();
 
 const DB_CHECK_TIMEOUT_MS = 2000;
 // S9: an expired CRL makes the broker refuse every workstation; warn a month ahead.
@@ -46,7 +57,7 @@ export class SystemHealthController {
     const mqtt = this.mqtt.state();
     return {
       status: db === 'ok' && mqtt !== 'down' ? 'ok' : 'degraded',
-      version: process.env.npm_package_version ?? '0.1.0',
+      version: VERSION,
       db,
       mqtt,
       outbox_backlog: db === 'ok' ? await this.outboxBacklog() : null,
