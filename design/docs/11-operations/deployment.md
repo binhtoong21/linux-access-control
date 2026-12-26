@@ -65,7 +65,8 @@ Gom từ D-006, D-009, D-010, D-014, ADR-004, ADR-005, ADR-006, S7b, S10, S11.
 | 10 | Đồng hồ | NTP bật, `Asia/Ho_Chi_Minh` |
 | 10b | Bản mẫu home (**tùy chọn, mặc định không bật**) | Phòng thực hành thông thường: bỏ qua. Chỉ bật ở nơi cần môi trường sạch cho từng người, xem mục "Bản mẫu home" bên dưới (D-042) |
 | 11 | Phần cứng và khởi động | Mật khẩu BIOS, khóa thứ tự boot, mật khẩu GRUB (bên dưới). Thiếu mật khẩu GRUB thì ai cũng sửa được dòng khởi động để vào root |
-| 12 | **Làm sạch trước khi clone** | Xóa `/etc/machine-id` (để trống), xóa `/var/lib/nfc-agent/` (gồm `identity/` và `edge.db`); **giữ** `ca.pem` |
+| 12 | **Làm sạch trước khi clone** | Xóa `/etc/machine-id` (để trống), xóa `/var/lib/nfc-agent/` (gồm `identity/` và `edge.db`); **giữ** `ca.pem`. Đã thử với 3 bản sao (S12) |
+| 13 | Sau khi clone | Dán nhãn theo tên hiện trên màn hình đăng nhập: tên đặt theo thứ tự gửi yêu cầu, không theo vị trí. Nếu bật SSH, sinh lại khóa trên từng máy: `sudo rm /etc/ssh/ssh_host_* && sudo dpkg-reconfigure openssh-server`; mọi bản sao đang dùng chung một khóa |
 
 ### Bản mẫu home (tùy chọn)
 

@@ -24,6 +24,7 @@
 | S9 | Thu hồi chứng chỉ máy trạm bằng `crlfile` của Mosquitto | 0,5 giờ | Trung bình (xác nhận D-014, ADR-002) | ✅ Đạt (3 phát hiện) |
 | S10 | Smoke-test wrapper greeter trong vòng boot LightDM | 1 giờ | Cao (BR-004, xác nhận ADR-005) | ✅ Đạt (sau khi sửa lỗi tự khóa) |
 | S11 | Agent chạy dưới systemd hardening của ADR-006 | 0,5 giờ | Trung bình (xác nhận ADR-006) | ✅ Đạt (thêm `CAP_CHOWN`) |
+| S12 | Đo hiệu năng, chạy lại ca lỗi, nhân bản máy, so với SSSD | 1 ngày | Trung bình (NFR-P01, NFR-P02) | ✅ Đạt (một ca vượt 1 giây có chủ đích) |
 
 Nên đặt mua hoặc mượn đầu đọc ngay hôm nay vì có thời gian chờ, S1 chạy song song với S0. Trình tự S2 → S3 → S4 vì chúng phụ thuộc nhau. S5 có thể làm xen.
 
@@ -174,6 +175,11 @@ Kiểm chứng tốc độ giải phóng cgroup `user-<UID>.slice` và `/run/use
 **Câu hỏi:** Với `ProtectSystem=strict`, `ProtectHome=read-only`, `PrivateTmp`, `ReadWritePaths` và `CapabilityBoundingSet` của ADR-006, Agent có còn mở socket cho greeter/PAM, ghi `edge.db`, gọi logind dọn phiên được không? (S6, S7b chạy không có hardening.)
 **Kết quả (2026-11-11):** **✅ Đạt sau khi sửa**: đúng như ADR-006 thì `chown` socket đẩy sự kiện cho nhóm `lightdm` bị chặn (`EPERM`), greeter không kết nối được, 0 lần đăng nhập. Thêm `CAP_CHOWN`: 3/3 chu kỳ GNOME thật đạt, teardown ≤ 2246.6 ms. Xem [spike-results/s11-agent-systemd-hardening.md](s11-agent-systemd-hardening.md).
 **Ảnh hưởng:** Bổ sung `CAP_CHOWN` vào ADR-006.
+
+## S12: Đo hiệu năng và chạy lại ca lỗi
+
+**Câu hỏi:** Quẹt thẻ, sửa lịch và 40 máy có đạt mục tiêu không; các ca lỗi có còn đúng với gói Agent hiện tại không?
+**Kết quả (2026-12-26):** **✅ Đạt**: desktop hiện sau 4,8 giây (trung vị, 30 lượt), 40 máy áp dụng thay đổi trong 4,3 giây, 50/50 lần đổi người không sót tiến trình, 5.356 quyết định không mất khi phá ngẫu nhiên. Người chưa từng dùng máy vào được khi mất mạng, còn SSSD thì không. Xem [s12-measurements.md](s12-measurements.md).
 
 ## Từ kết quả spike đến ADR
 
