@@ -30,7 +30,7 @@
 |----|---------|----------|-------|-------|
 | FR-020 | Tạo, sửa, xóa Schedule: gồm ai (đúng một user hoặc một nhóm), ở đâu (đúng một máy hoặc một zone), khi nào (ngày trong tuần, giờ bắt đầu và kết thúc trong cùng một ngày, khoảng ngày hiệu lực tùy chọn) và Profile đích tùy chọn (`target_os_username`) | Must | MVP | Giờ `[bắt đầu, kết thúc)` với bắt đầu < kết thúc trong cùng ngày, không hỗ trợ ca qua nửa đêm (D-011). Nếu không chỉ định `target_os_username` thì nhận profile mặc định của máy (A1, D-009) |
 | FR-021 | Bật/tắt Schedule mà không xóa | Must | MVP | Dòng tắt bị bỏ qua khi đánh giá |
-| FR-022 | Xem lịch theo máy, zone, nhóm, user | Must | MVP | Giúp admin kiểm tra ai được vào đâu lúc nào |
+| FR-022 | Xem lịch theo máy, zone, nhóm, user | Must | MVP | Giúp admin kiểm tra ai được vào đâu lúc nào. Trang người dùng gộp lịch áp dụng (trực tiếp và qua nhóm) với các lần quẹt gần đây để trả lời vì sao một người không vào được |
 | FR-023 | Kiểm tra hợp lệ khi lưu | Must | MVP | VR-003 đến VR-005 |
 
 ## Module 03: User, Nhóm, Thẻ
@@ -84,7 +84,7 @@
 |----|---------|----------|-------|-------|
 | FR-080 | Admin đăng nhập dashboard | Must | MVP | Tài khoản đầu tiên tạo khi cài server |
 | FR-081 | REST API cho mọi chức năng quản lý; dashboard là một client của API | Must | MVP | |
-| FR-082 | Tài khoản quản trị: tạo, vô hiệu hóa | Should | MVP | Một vai trò duy nhất; không vô hiệu hóa được admin hoạt động cuối cùng (INV-016) |
+| FR-082 | Tài khoản quản trị: tạo, vô hiệu hóa, kích hoạt lại, tự đổi mật khẩu | Should | MVP | Trang Hệ thống. Một vai trò duy nhất; không vô hiệu hóa được admin hoạt động cuối cùng (INV-016) |
 | FR-083 | Ghi và xem nhật ký thao tác của Admin (ai, lúc nào, sửa gì) | Should | MVP | D-020; chỉ ghi thêm |
 
 ## Extension (đã hạ xuống, giữ để mở rộng sau)

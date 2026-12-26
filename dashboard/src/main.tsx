@@ -22,6 +22,7 @@ import { EnrollmentPage } from './pages/EnrollmentPage';
 import { SchedulesPage } from './pages/SchedulesPage';
 import { ScheduleFormPage } from './pages/ScheduleFormPage';
 import { HistoryPage } from './pages/HistoryPage';
+import { SystemPage } from './pages/SystemPage';
 import { IssuesPage } from './pages/IssuesPage';
 import '@fontsource/be-vietnam-pro/400.css';
 import '@fontsource/be-vietnam-pro/500.css';
@@ -67,6 +68,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
               <Route path="/groups/:id" element={<GroupDetailPage />} />
               <Route path="/cards" element={<CardsPage />} />
               <Route path="/cards/desk" element={<CardDeskPage />} />
+              <Route path="/system" element={<SystemPage />} />
               <Route path="/import" element={<ImportPage />} />
               <Route path="/" element={<OverviewPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />

@@ -33,6 +33,7 @@ const NAV_GROUPS: NavGroup[] = [
       { label: 'Lịch', to: '/schedules' },
       { label: 'Zone', to: '/zones' },
       { label: 'Duyệt máy', to: '/enrollment' },
+      { label: 'Hệ thống', to: '/system' },
     ],
   },
 ];

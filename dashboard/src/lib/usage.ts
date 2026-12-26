@@ -1,5 +1,5 @@
 import type { Schedule, Session, User } from '../api/types';
-import { addDays, occursOn } from './week';
+import { addDays } from './week';
 
 export type Person = Pick<User, 'id' | 'external_id' | 'full_name'>;
 
@@ -13,19 +13,6 @@ export interface UsageRow {
 export function windowOf(schedule: Schedule, date: string): { from: string; to: string } {
   const at = (time: string) => new Date(time === '24:00' ? `${addDays(date, 1)}T00:00:00+07:00` : `${date}T${time}:00+07:00`).toISOString();
   return { from: at(schedule.start_time), to: at(schedule.end_time) };
-}
-
-/** The nearest day the schedule takes place, `step` days at a time, `from` itself excluded. */
-export function nextOccurrence(schedule: Schedule, from: string, step: 1 | -1): string | null {
-  // Outside the validity period, start looking from its edge.
-  let date = from;
-  if (step === 1 && date < schedule.valid_from) date = addDays(schedule.valid_from, -1);
-  if (step === -1 && schedule.valid_to !== null && date > schedule.valid_to) date = addDays(schedule.valid_to, 1);
-  for (let i = 0; i < 7; i++) {
-    date = addDays(date, step);
-    if (occursOn(schedule, date)) return date;
-  }
-  return null;
 }
 
 /** One row per session, people in order of their id; people of the schedule without a session get a row too. */

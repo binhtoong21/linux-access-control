@@ -29,7 +29,7 @@ Theo [Quy Trình Triển Khai Phòng Máy](deployment.md#quy-trình-triển-khai
 |---|---|---|
 | Máy online, đồng bộ | Dashboard → Máy trạm | Mọi máy đang bật là `online` + `in_sync`; không có cờ `stuck_sync`, `security_alert`, `ingest_rejects`, `overdue_session`, không có cảnh báo lệch giờ |
 | Sự cố | Dashboard → Sự cố | Không có mục mới chưa xử lý (bản ghi bị từ chối khi nhận, phiên quá hạn chưa kết thúc) |
-| Server | `GET /api/v1/system/health` hoặc thanh trạng thái Dashboard | `db`, `mqtt` = `ok`; `outbox_backlog` nhỏ; không có `crl_expiring` |
+| Server | Dashboard → Hệ thống (hoặc `GET /api/v1/system/health`) | Cơ sở dữ liệu và broker đều Hoạt động, thay đổi đang chờ xử lý gần 0, không có cảnh báo |
 | Sao lưu đêm qua | `systemctl list-timers nfc-backup.timer`, `ls /var/backups/nfc-server/nightly` | Có tệp của đêm qua; `systemctl --failed` trống |
 
 ## Tình huống trong buổi
@@ -44,6 +44,9 @@ Giữ thẻ đặt yên tới khi màn hình hiện thông báo; không thấy g
 
 ### Mất / hỏng thẻ
 Khóa thẻ (Thẻ → Khóa). Có hiệu lực ngay trên máy online, chậm nhất 7 ngày trên máy offline (lease); cần chặn ngay thì tắt máy. Thẻ mới: đăng ký UID mới cho user. Nếu chưa biết UID của thẻ mới: cho người dùng quẹt thử một lần (ra `denied(unknown_card)`), rồi trên trang Thẻ chọn bản ghi đó trong danh sách lần quẹt thẻ lạ → Đăng ký cho user (FR-073).
+
+### Một người quẹt mà bị từ chối
+Mở trang của người đó (Dashboard → Người dùng). Mục "Quyền vào máy" cho biết lúc này họ được vào đâu, theo lịch nào; mục "Quẹt thẻ gần đây" ghi lý do từng lần bị từ chối và việc cần sửa. Không thấy lần quẹt vừa rồi: thẻ chưa gắn cho người này (xem Lịch sử theo máy) hoặc máy đang offline.
 
 ### Người dùng mới hoặc vừa được thêm vào nhóm nhưng bị từ chối
 Kiểm tra máy đó đã `in_sync` chưa. Máy chưa nhận snapshot mới thì chưa biết user mới (giới hạn của mô hình edge, D-033.6). Máy online sẽ nhận trong vài giây; máy offline thì phải khôi phục mạng.
@@ -142,7 +145,7 @@ CRL không bao giờ thu hẹp: Server luôn giữ các serial đã có trong t�
 5. Nếu không còn bộ khóa: cài mới, phát `ca.pem` mới vào master image và đăng ký lại mọi máy; thẻ phải đăng ký lại.
 
 ### Admin quên mật khẩu
-Không có đặt lại mật khẩu qua Dashboard. Trên máy chủ: `sudo bash /opt/nfc-server/current/deploy/create-admin.sh <username mới> "<tên>"`, đăng nhập bằng admin mới, vô hiệu hóa admin cũ nếu cần.
+Không có đặt lại mật khẩu qua Dashboard. Trên máy chủ: `sudo bash /opt/nfc-server/current/deploy/create-admin.sh <username mới> "<tên>"`, đăng nhập bằng admin mới, vô hiệu hóa admin cũ nếu cần (Dashboard → Hệ thống). Nếu còn admin khác đăng nhập được thì người đó tạo tài khoản mới ngay ở trang Hệ thống.
 
 ## Giới hạn đã chấp nhận (không phải lỗi)
 

@@ -4,6 +4,8 @@ export interface Admin {
   display_name: string;
 }
 
+export type AdminAccount = Admin & { status: 'active' | 'disabled'; created_at: string };
+
 export type WorkstationFlag =
   | 'overdue_session'
   | 'stuck_sync'

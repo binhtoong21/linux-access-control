@@ -2,13 +2,14 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getHealth, listEnrollmentRequests, listSchedules, listWorkstations, listZones } from '../api/endpoints';
-import type { Schedule, SystemHealth, WorkstationSummary } from '../api/types';
+import type { Schedule, WorkstationSummary } from '../api/types';
 import { attentionItems } from '../lib/attention';
 import { errorMessage } from '../lib/errors';
 import { todayLocal } from '../lib/schedule';
-import { formatDateTime, formatTime, readiness } from '../lib/time';
+import { formatTime, readiness } from '../lib/time';
 import { useNow } from '../lib/useNow';
 import { dayMonth, minutesNow, occursOn, schedulesOfZone, toMinutes } from '../lib/week';
+import { SystemNotices } from '../components/SystemNotices';
 import { EmptyState, Notice, PageHeader, StatusPill } from '../components/ui';
 
 const LIVE_MS = 5_000;
@@ -116,29 +117,6 @@ export function OverviewPage() {
         </>
       )}
     </div>
-  );
-}
-
-function SystemNotices({ health, unreachable }: { health?: SystemHealth; unreachable: boolean }) {
-  if (unreachable) {
-    return <Notice tone="danger">Máy chủ hoặc cơ sở dữ liệu không trả lời. Các máy vẫn nhận thẻ theo dữ liệu đã có.</Notice>;
-  }
-  if (!health) return null;
-  return (
-    <>
-      {health.mqtt === 'down' && (
-        <Notice tone="danger" title="Máy chủ mất kết nối với broker">
-          Các máy sẽ lần lượt hiện Offline dù vẫn đang chạy, và chưa nhận được thay đổi mới. Máy vẫn nhận thẻ theo dữ liệu đã có. Kiểm tra dịch
-          vụ <code className="font-mono text-xs">mosquitto</code> trên máy chủ.
-        </Notice>
-      )}
-      {health.warnings.includes('crl_expiring') && (
-        <Notice tone="warn" title="Danh sách thu hồi chứng chỉ sắp hết hạn">
-          Hạn {formatDateTime(health.crl_next_update)}. Quá hạn thì broker từ chối mọi máy. Khởi động lại dịch vụ{' '}
-          <code className="font-mono text-xs">nfc-server</code> để tạo lại.
-        </Notice>
-      )}
-    </>
   );
 }
 
