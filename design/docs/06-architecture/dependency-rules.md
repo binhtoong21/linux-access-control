@@ -4,16 +4,16 @@
 
 ---
 
-## 1. Quy tắc Phụ thuộc theo Lớp (Layered / Hexagonal Architecture)
+## 1. Quy tắc Phụ thuộc theo Lớp
 
-### 1.1. Phía Server API & Services
-| Layer | Được phép phụ thuộc (Depends on) | Tuyệt đối KHÔNG được phụ thuộc |
-|-------|----------------------------------|--------------------------------|
-| **Domain** | *None* (Độc lập tuyệt đối, không framework, không database) | Application, Infrastructure, API / Web Framework |
-| **Application** | Domain Entities, Domain Services, Ports (Interfaces trừu tượng) | Infrastructure Adapters, Frameworks, Database cụ thể |
-| **Ports (Interfaces)** | Domain Types | Triển khai cụ thể của Adapters |
-| **Infrastructure Adapters** | Ports, Application Services, Domain Entities | Giao diện REST Controller / Web API |
-| **API / Presentation** | Application Services, Domain DTOs | Database nội bộ (chỉ gọi qua Application Service) |
+### 1.1. Phía Server
+
+| Phần | Được phụ thuộc | Không được phụ thuộc |
+|------|----------------|----------------------|
+| **Hàm thuần** (`snapshot-content.ts`, `roster-csv.ts`, `shared/crypto`) | Thư viện chuẩn, kiểu dữ liệu | CSDL, MQTT, NestJS |
+| **Service** | PostgreSQL (Kysely), hàm thuần, `shared/` | Controller |
+| **Controller** | Service cùng module | Truy vấn CSDL trực tiếp |
+| **`shared/`, `infra/`** | Thư viện | Module nghiệp vụ |
 
 ### 1.2. Phía Máy Trạm (Edge Workstation)
 | Module / Tiến trình | Được phép gọi | Tuyệt đối KHÔNG được gọi |
@@ -29,8 +29,10 @@
 
 | Context nguồn | Context đích | Quy tắc giao tiếp |
 |---------------|--------------|-------------------|
-| **Identity / Device / Scheduling** | **Distribution** | Bất đồng bộ qua Domain Events (`UserUpdated`, `ScheduleUpdated`, `WorkstationEnrollmentApproved`, `WorkstationProfileConfigured`). Tuyệt đối không gọi trực tiếp Distribution Service. |
-| **Distribution** | **Identity / Device / Scheduling** | Đồng bộ qua Read-only Repository Query Ports chỉ khi dựng Snapshot cho một máy trạm cụ thể. |
+| **Identity / Device / Scheduling** | **Distribution** | Bất đồng bộ qua bảng `server_outbox`, ghi cùng giao dịch (`UserUpdated`, `ScheduleUpdated`, `WorkstationEnrollmentApproved`, `WorkstationProfileConfigured`). Tuyệt đối không gọi trực tiếp Distribution Service. |
+| **Distribution** | **Identity / Device / Scheduling** | Chỉ đọc bảng của các context này bằng SQL, khi dựng snapshot. |
+| **Distribution** | **Operations** | `MqttGateway` gọi thẳng `IngestService` khi nhận nhật ký. |
+| **Operations** (health) | **Device / Distribution** | Chỉ đọc trạng thái CRL, MQTT và worker cho `/system/health`. |
 | **Edge Agent** | **Operations (Server)** | Bất đồng bộ qua MQTT 5 (`Heartbeat`, `SessionStarted`, `SessionEnded`, `AuditEntryRecorded`). |
 | **Edge Agent (CR-001)** | **Distribution / Operations** | Độc lập hoàn toàn khi quẹt thẻ (D-001). Agent ra quyết định xác thực 100% tại chỗ bằng snapshot cục bộ, không gửi RPC hay chờ phản hồi từ Server. |
 

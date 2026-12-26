@@ -6,7 +6,7 @@
 |---|---|
 | **Status** | Accepted |
 | **Date** | 2026-11-11 |
-| **Deciders** | Nhóm tác giả ĐATN & Giảng viên hướng dẫn |
+| **Deciders** | Bình |
 | **Supersedes** | Không |
 
 ---
@@ -29,7 +29,7 @@ Khi đối chiếu với thực tiễn triển khai của một Đồ án Tốt 
 - **Tối Thiểu Hóa Độ Dốc Học Tập (Cognitive Load Driver):** Giữ phần phải học mới ở mức nhỏ nhất. Không dàn trải việc học ngôn ngữ mới ở cả hai đầu, tập trung năng lượng vào xử lý các rủi ro cốt lõi tại Edge.
 - **Tái Sử Dụng Triệt Để Bằng Chứng Thực Nghiệm (Spike Reuse):** Tận dụng mã nguồn đã chạy thành công và đo đạc thực tế từ Spike S1 đến S8 (`pyscard`, Unix sockets, LightDM Greeter GTK3, SQLite WAL, cgroup/GNOME teardown, Node.js `@peculiar/x509`, `mqtt.js` mTLS, `pg`).
 - **Nguyên Tắc Đơn Runtime Tại Máy Trạm (Single Runtime on Edge):** Tránh việc cài cắm và duy trì nhiều môi trường thực thi (runtime) khác nhau trên cùng một máy trạm phòng lab.
-- **Khớp 1:1 Với Kiến Trúc Hexagonal / DDD:** Tầng Server có các bounded contexts rõ ràng (Identity, Device, Scheduling, Distribution, Operations), cần một framework hỗ trợ Dependency Injection và Module Pattern tự nhiên.
+- **Khớp cách chia module:** Tầng Server có các bounded contexts rõ ràng (Identity, Device, Scheduling, Distribution, Operations), cần một framework hỗ trợ Dependency Injection và Module Pattern tự nhiên.
 - **An Toàn Mật Mã và Tính Khả Thi CA (Crypto & PKI Feasibility):** Thư viện nền tảng phải hỗ trợ đầy đủ các thuật toán mật mã chuẩn: HKDF (RFC 5869), HMAC-SHA256, AES-256-GCM và cấp phát chứng chỉ X.509 từ CSR Ed25519.
 
 ---
@@ -81,7 +81,7 @@ flowchart LR
 - **Lựa chọn:** **NestJS (Node.js LTS)** sử dụng ngôn ngữ **TypeScript**, lưu trữ trên **PostgreSQL 15**.
 - **Lý do quyết định:**
   1. *Không phát sinh chi phí học mới:* Tác giả đã thành thạo TypeScript, NestJS, PostgreSQL, migration và unit test (Jest). Việc chọn NestJS giải phóng toàn bộ áp lực học ngôn ngữ ở phía Server, cho phép dồn 100% sự tập trung vào vùng rủi ro công nghệ cao tại Edge.
-  2. *Khớp hoàn hảo với Kiến trúc Hexagonal (Ports & Adapters):* Bản đặc tả [components.md](../components.md) tổ chức Server thành các service độc lập: `Identity`, `Device`, `Scheduling`, `Distribution`, `Operations`. Cấu trúc module hóa (`@Module()`), hệ thống Dependency Injection và cơ chế Interceptor/Filter của NestJS ánh xạ 1:1 với mô hình này.
+  2. *Khớp cách chia module:* [components.md](../components.md) chia Server thành các module theo bounded context: `Identity`, `Device`, `Scheduling`, `Distribution`, `Operations`. Cấu trúc module hóa (`@Module()`), hệ thống Dependency Injection và cơ chế Interceptor/Filter của NestJS khớp với cách chia này.
   3. *Thư viện mật mã chuẩn có sẵn:* Module chuẩn `node:crypto` của Node.js đã hỗ trợ gốc toàn bộ các thuật toán cần thiết:
      - `crypto.hkdfSync()`: Dẫn xuất khóa `K_m` từ Master Key (RFC 5869) theo [ADR-007](ADR-007-khoa-so-khop-uid.md).
      - `crypto.createHmac()`: Tính toán chữ ký HMAC-SHA256 cho Snapshot theo [ADR-003](ADR-003-luu-tru-cuc-bo-va-xac-thuc-snapshot.md).

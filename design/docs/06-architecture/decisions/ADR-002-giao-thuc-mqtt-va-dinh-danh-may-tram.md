@@ -6,7 +6,7 @@
 |---|---|
 | **Status** | Accepted (2026-11-11, sau Spike S9) |
 | **Date** | 2026-11-10 |
-| **Deciders** | Nhóm tác giả ĐATN & Giảng viên hướng dẫn |
+| **Deciders** | Bình |
 | **Supersedes** | Không |
 
 ---
@@ -42,7 +42,8 @@ Tài liệu này ghi nhận các quyết định kiến trúc chuẩn hóa kênh
 
 ### Option 1: Giao tiếp hoàn toàn qua HTTP REST API (Polling)
 - **Ưu điểm:** Đơn giản, dễ cài đặt qua HTTP client thông thường.
-- **Nhược điểm:** Kém thời gian thực; hàng trăm máy trạm liên tục gửi request polling gây quá tải server; không có cơ chế đẩy (push) snapshot tức thời; không có Last Will Testament (LWT) để phát hiện máy mất mạng đột ngột.
+- **Nhược điểm:** Không đẩy được thay đổi xuống ngay, độ trễ bằng chu kỳ hỏi. Tải không phải lý do loại: 40 máy hỏi mỗi 30 giây chỉ hơn một request mỗi giây.
+- **Lý do loại:** đề bài yêu cầu dùng MQTT, và thay đổi lịch cần tới máy trong vài giây (NFR-P02).
 
 ### Option 2: MQTT 3.1.1 với Xác thực Username/Password thông thường
 - **Ưu điểm:** Phổ biến, dễ cấu hình trên Mosquitto.
@@ -279,7 +280,9 @@ sequenceDiagram
 
 ### 6. Chiến lược Kết Nối Lại & Exponential Backoff Có Ngẫu Nhiên Hóa (Jitter)
 
-Để triệt tiêu hiện tượng thundering herd làm sập Broker khi hàng trăm máy trạm cùng kết nối lại:
+> **Hiện trạng:** công thức dưới đây có jitter chỉ áp dụng cho lúc đăng ký máy (`enroll.py`). Kết nối lại MQTT dùng bộ chờ của thư viện paho, 1 → 60 giây, **không có jitter** (D-027.8). 40 máy giả lập nối lại cùng lúc vẫn ổn (S12), nên không thêm.
+
+Để tránh nhiều máy trạm cùng gửi lại một lúc:
 - **Công thức tính độ trễ kết nối lại:**
   `delay = min(MAX_BACKOFF, BASE_BACKOFF * 2^attempt) * (0.8 + 0.4 * random())`
 - **Các tham số chuẩn hóa:**

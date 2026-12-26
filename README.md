@@ -208,6 +208,7 @@ Installer cài PostgreSQL, Nginx, Mosquitto, dựng PKI, sao lưu CSDL trước 
 
 | Chủ đề | Tài liệu |
 |---|---|
+| Tổng quan thiết kế, 10 phút | [overview.md](design/docs/overview.md) |
 | Mục lục thiết kế | [design/README.md](design/README.md) |
 | Nhật ký quyết định | [decisions.md](design/docs/decisions.md) |
 | ADR | [06-architecture/decisions](design/docs/06-architecture/decisions/README.md) |

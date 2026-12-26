@@ -2,6 +2,24 @@
 
 > Các quyết định về phân tích và thiết kế hệ thống, chốt trong quá trình xây dựng tài liệu 01–08 (D-014 trở đi phát sinh khi review 06–08). Quyết định kiến trúc và triển khai nằm ở [06-architecture/decisions](06-architecture/decisions/).
 
+## Quyết định đã bị sửa một phần
+
+Quyết định không có trong bảng này còn nguyên hiệu lực. Phần không bị nêu tên của quyết định trong bảng cũng vậy.
+
+| Quyết định | Phần đã đổi | Xem |
+|---|---|---|
+| D-002 | Giá trị hạn tin cậy: 24 giờ → 7 ngày | D-040 |
+| D-003 | Nhập danh sách bằng CSV đã có, không còn là phần mở rộng | D-033 |
+| D-006 | Dọn tiến trình ở mọi lần đăng xuất và trước mọi lần đăng nhập | D-037 |
+| D-009.4 | Có thể trả cấu hình home về bản mẫu (tùy chọn, mặc định không bật) | D-042 |
+| D-010 | Mọi yêu cầu đăng ký đều do admin duyệt; cách xử lý trùng | D-014 |
+| D-012 | Mốc sàn và hạn tin cậy tính theo giờ của chính máy | D-018, D-029 |
+| D-014.4 | Hello bằng khóa cũ không làm mất mã tải credential | D-032 |
+| D-017 | Dừng Agent không kết thúc phiên | D-031 |
+| D-018 | Máy từng chạy nhanh giờ tự hồi phục khi online | D-029 |
+| D-023 | Báo lỗi dựng snapshot ở từng máy; lịch đã qua rời snapshot sau 30 ngày | D-039 |
+| D-026 | Lô nhật ký do máy ký, ACK nêu đúng mã lô | D-030, D-041 |
+
 ## Quyết định đã chốt
 
 ### D-001: Mô hình edge thuần
@@ -12,7 +30,7 @@ PC tự quyết định đăng nhập dựa trên snapshot cục bộ, không h�
 ### D-002: Lease giữ ở mức định tính
 Dữ liệu cục bộ có thời hạn tin cậy (lease): quá hạn mà không đồng bộ được thì PC từ chối mọi lần quẹt thẻ, fallback vẫn dùng được. Con số cụ thể chốt ở 06.
 
-**Nguồn:** BR-006. Giá trị đã chốt (D = 24h) ở [Bảng Tham Số](11-operations/deployment.md#bảng-tham-số).
+**Nguồn:** BR-006. Giá trị đã chốt (D = 7 ngày, D-040) ở [Bảng Tham Số](11-operations/deployment.md#bảng-tham-số).
 
 ### D-003: Phạm vi MVP và Extension
 - **Nice-to-have:** xác thực khuôn mặt (thư viện có sẵn, xử lý cục bộ).

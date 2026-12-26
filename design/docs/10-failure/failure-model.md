@@ -68,7 +68,7 @@
 | Transactional outbox | Server: thay đổi → dựng snapshot; Edge: nhật ký → server | `server_outbox`; `audit_outbox` + ACK lũy tiến |
 | Idempotent consumer | Ingest nhật ký, phiên, cảnh báo | Khóa `entry_id` |
 | Dead letter | Mục outbox lỗi | `ingest_rejects`, vẫn ACK |
-| Retry + backoff + jitter | Kết nối MQTT, đăng ký máy | 1s → 60s, hệ số [0.8, 1.2] |
+| Retry + backoff + jitter | Kết nối MQTT, đăng ký máy | 1s → 60s; hệ số [0.8, 1.2] chỉ ở lúc đăng ký |
 | Timeout + fallback | PAM → Agent | 3s rồi `PAM_IGNORE` |
 | Fallback | Custom Greeter → greeter chuẩn | 3 crash / 60s |
 | Write-ahead | Quyết định quẹt thẻ | Nhật ký + phiên `pending` trong một giao dịch `synchronous=FULL` |

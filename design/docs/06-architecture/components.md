@@ -7,83 +7,43 @@
 
 ## 1. Phân Tích Thành Phần Bên Trong Server API & Distribution Service
 
-Service máy chủ trung tâm được tổ chức theo kiến trúc Ports and Adapters (Hexagonal Architecture) kết hợp thiết kế hướng miền (Domain-Driven Design), bảo đảm tính độc lập tuyệt đối của tầng nghiệp vụ và trung lập về miền ứng dụng (sử dụng thuật ngữ `User`, `Schedule`, `Workstation` theo [problem.md](../01-problem/problem.md)).
+Server là một ứng dụng NestJS, mỗi bounded context một module (`server/src/<context>/`). Trong module, controller nhận HTTP, service chứa nghiệp vụ và **truy vấn PostgreSQL trực tiếp** bằng Kysely hoặc SQL. Không có tầng Port hay Repository trừu tượng: hệ thống chỉ có một CSDL và một broker, thêm interface không đổi lại được gì. Phần thuần, không I/O, tách riêng để kiểm thử: `snapshot-content.ts`, `roster-csv.ts`, `shared/crypto/`.
 
 ```mermaid
 flowchart TD
-    subgraph SERVER_CONTAINER["⚙️ Server API & Distribution Service"]
-        subgraph INTERFACE_LAYER["Interface Layer (Inbound Adapters)"]
-            RESTController["🌐 Admin REST API Controller<br>(Endpoints quản lý máy trạm, thẻ, Schedule)<br>HTTP Polling 3-5s (NFR-P03)"]
-            MQTTInbound["📡 MQTT Inbound Adapter<br>(Lắng nghe heartbeat, outbox audit từ PC)"]
+    Dash["Dashboard"] -->|"REST, polling"| API
+    subgraph SERVER["Server NestJS"]
+        API["Controller, AuthGuard, kiểm dữ liệu vào"]
+        API --> ID["identity<br>User, nhóm, thẻ, admin, nhập danh sách"]
+        API --> DEV["device<br>Zone, máy, đăng ký, PkiService (CA, CRL)"]
+        API --> SCH["scheduling<br>Lịch, kiểm tra lịch"]
+        API --> OPS["operations<br>Nhận nhật ký, lịch sử, health"]
+        subgraph DIST["distribution"]
+            OW["OutboxWorker<br>nhịp 2 giây"] --> SNAP["SnapshotService<br>dựng và ký snapshot theo máy"]
+            GW["MqttGateway"] --> SYNC["SyncService<br>Hello, heartbeat, lease"]
+            OW --> GW
         end
-
-        subgraph APPLICATION_LAYER["Application & Domain Services"]
-            IdentityService["🪪 Identity Service<br>Quản lý User, Card<br>Mã hóa AES-256-GCM + Blind Index (ADR-007)"]
-            DeviceService["🖥️ Device Service<br>Quản lý Workstation, Zone, EnrollmentRequest<br>Sinh K_m = HKDF(master_key, mqtt_identity:key_version) (ADR-007)<br>Sinh lại CRL khi thu hồi (D-014)<br>DeletionGuard (BR-017)"]
-            SchedulingService["📅 Scheduling Service<br>Quản lý Schedule 3D (ai + ở đâu + khi nào)<br>BR-016: Hợp quyền (ràng buộc ambiguous_profile P2-6)"]
-            DistributionEngine["🔄 Distribution Engine (Snapshot Builder)<br>Dựng snapshot chứa TOÀN BỘ Schedule liên quan (INV-012)<br>Reconcile Worker định kỳ (EF-4)"]
-            LeaseRenewalService["⏳ Lease Renewal Service<br>Gia hạn Lease CHỈ KHI acked_version == desired_version<br>D = 7 ngày (D-040)"]
-            OperationsService["📊 Operations & Ingestion Service<br>Nhận Heartbeat (nguồn sự thật BR-019)<br>Lưu Audit Log mã hóa, giải mã khi Admin xem"]
-        end
-
-        subgraph PORTS_LAYER["Ports (Outbound Interfaces)"]
-            RepoPort["🗄️ Database Repository Port"]
-            MQTTPort["📨 MQTT Publisher Port"]
-            CryptoPort["🔐 Key & Encryption Port"]
-        end
-
-        subgraph INFRA_LAYER["Infrastructure Layer (Outbound Adapters)"]
-            PostgresRepo["🐘 PostgreSQL Adapter (SQL TLS)"]
-            MQTTPublisher["📡 Mosquitto Publisher Adapter (TLS 1.3)"]
-            CryptoService["🔑 HKDF & AES-GCM Crypto Engine"]
-        end
+        GW --> OPS
     end
-
-    RESTController --> IdentityService
-    RESTController --> DeviceService
-    RESTController --> SchedulingService
-    RESTController --> OperationsService
-
-    MQTTInbound --> LeaseRenewalService
-    MQTTInbound --> OperationsService
-
-    IdentityService --> DistributionEngine
-    DeviceService --> DistributionEngine
-    SchedulingService --> DistributionEngine
-
-    IdentityService --> RepoPort
-    DeviceService --> RepoPort
-    SchedulingService --> RepoPort
-    OperationsService --> RepoPort
-    DistributionEngine --> RepoPort
-
-    DistributionEngine --> MQTTPort
-    LeaseRenewalService --> MQTTPort
-    OperationsService --> MQTTPort
-
-    IdentityService --> CryptoPort
-    DeviceService --> CryptoPort
-    DistributionEngine --> CryptoPort
-    OperationsService --> CryptoPort
-
-    RepoPort --> PostgresRepo
-    MQTTPort --> MQTTPublisher
-    CryptoPort --> CryptoService
+    ID & DEV & SCH -->|"ghi dữ liệu và server_outbox<br>cùng giao dịch"| PG[("PostgreSQL")]
+    PG -->|"đọc server_outbox"| OW
+    SNAP & SYNC & OPS --> PG
+    GW <-->|"MQTT 5, mTLS"| MQ["Mosquitto"]
+    DEV -->|"ghi tệp CRL"| MQ
 ```
 
 ### Danh mục thành phần Server API
 
-| Component | Layer | Trách nhiệm chi tiết (Responsibility) | Phụ thuộc qua Port / Interface |
+| Component | Module | Trách nhiệm chi tiết (Responsibility) | Phụ thuộc |
 |---|---|---|---|
-| **Admin REST API Controller** | Interface | Cung cấp các endpoint HTTP bảo mật (JWT Auth) phục vụ Web Dashboard của Quản trị viên (MVP có 1 vai trò duy nhất theo D-003, D-007): CRUD User, gán/khóa thẻ, quản lý máy trạm, phân zone, lập Schedule, tra cứu Audit Log (giải mã UID hiển thị cho Admin). Cung cấp endpoint cho Dashboard thực hiện HTTP Polling chu kỳ 3-5s (NFR-P03). | Application Services |
-| **MQTT Inbound Adapter** | Interface | Lắng nghe các topic từ máy trạm qua Mosquitto Broker (TLS 1.3): topic heartbeat `lab/workstation/{id}/heartbeat`, topic Hello `lab/workstation/{id}/hello` và topic audit `lab/workstation/{id}/outbox`. Chuyển tiếp bản tin cho các service tương ứng. | LeaseRenewalService, OperationsService |
-| **Identity Service** | Application | Quản lý vòng đời User, nhóm và thẻ. Khi lưu UID thẻ, phối hợp với `CryptoPort` để mã hóa bằng AES-256-GCM và sinh HMAC-SHA256 Blind Index phục vụ tìm kiếm an toàn mà không để lộ UID gốc (ADR-007). | RepoPort, CryptoPort |
-| **Device Service** | Application | Quản lý máy trạm theo từng zone. Hỗ trợ quy trình Đăng ký tự động Zero-Touch (D-010): tiếp nhận yêu cầu đăng ký qua `EnrollmentRequest` khi boot từ Master Image sạch (tự sinh keypair Ed25519) hoặc khi đăng ký lại trùng MAC/`machine_id` (P1-4, D-010); mọi yêu cầu đều chờ Admin duyệt, không có tự động duyệt (D-014); yêu cầu trùng máy đã có hoặc trùng yêu cầu khác đang chờ mang cờ `duplicate_mac_detected = true` (không làm gián đoạn máy đang chạy) và chỉ được duyệt thành cài lại máy đó hoặc từ chối; khi Admin duyệt: gán Zone, tạo/cập nhật `Workstation`, tăng `key_version` (cài lại), thu hồi serial cũ và sinh lại CRL cho Mosquitto, cấp Client Certificate mTLS và khóa `K_m`. Phối hợp với `CryptoPort` để sinh khóa riêng của từng máy trạm: `K_m = HKDF(master_key, mqtt_identity || ":" || key_version)` (theo ADR-007, server không cần lưu từng khóa rời). Tích hợp `DeletionGuard` (BR-017) ngăn chặn xóa máy trạm hoặc zone đang được Schedule tham chiếu. | RepoPort, CryptoPort |
-| **Scheduling Service** | Application | Quản lý ca học ba chiều (`ai + ở đâu + khi nào`). Tuân thủ quy tắc **BR-016: Hợp quyền (Union)** — chỉ cần một Schedule khớp là được phép vào, không có luật deny, do đó không có khái niệm xung đột lịch về mặt thời gian. Tuy nhiên, nếu hai schedule trùng khung giờ nhưng chỉ định hai target profile khác nhau (và cả hai đều tồn tại/hợp lệ trên máy), Agent sẽ từ chối với lý do `ambiguous_profile` (P2-6). Server API phát hiện hoặc hiển thị cảnh báo này khi Admin cấu hình lịch. Phát sự kiện để Distribution Engine dựng lại snapshot cho máy trạm liên quan. | RepoPort |
-| **Distribution Engine** | Application | Dựng bản snapshot cá nhân hóa cho từng máy trạm:<br>1. Truy vấn **TOÀN BỘ Schedule liên quan đến máy trạm** (INV-012), không lọc theo giờ hiện tại (việc lọc theo giờ thực tế thuộc trách nhiệm của PC theo CR-001; giữ snapshot không đổi theo thời gian nên chỉ tăng version khi nội dung thật sự đổi).<br>2. Dùng khóa máy `K_m` tính `CardMatchKey = HMAC-SHA256(K_m, "uid-match-v1" ‖ UID)` cho các thẻ liên quan (ADR-007), ký snapshot bằng HMAC theo `K_m` (ADR-003).<br>3. Publish snapshot dạng Retained Message vào topic `lab/workstation/{id}/snapshot` (QoS 1).<br>4. Định kỳ chạy `ReconcileWorker` (lúc khởi động server và theo chu kỳ, theo kịch bản EF-4 của schedule-sync) để đảm bảo mọi máy trạm đều nhận đủ snapshot mới nhất. | RepoPort, MQTTPort, CryptoPort |
-| **Lease Renewal Service** | Application | Xử lý yêu cầu gia hạn thời hạn tin cậy (Lease Duration `D = 7 ngày`): **CHỈ cấp phát gia hạn Lease khi PC báo cáo `acked_version == desired_version`** (khắc phục triệt để lỗ hổng BR-006). Publish bản tin xác nhận gia hạn vào topic `lab/workstation/{id}/lease`. | MQTTPort |
-| **Operations Service** | Application | - Tiếp nhận Heartbeat: Đóng vai trò là **nguồn sự thật duy nhất** xác định trạng thái online/offline của máy trạm (BR-019).<br>- Tiếp nhận Audit Outbox: Lưu trữ bản ghi quẹt thẻ với UID đã mã hóa và `uid_index` (HMAC), chỉ giải mã UID khi Admin tra cứu trên Dashboard. Áp dụng từng bản ghi riêng; bản ghi lỗi lưu nguyên văn để Admin xem mà không chặn lô (D-015); phản hồi ACK lũy tiến theo `outbox_seq`. | RepoPort, MQTTPort, CryptoPort |
-| **Infrastructure Adapters** | Infrastructure | Triển khai các port trừu tượng: `PostgresRepo` (truy vấn CSDL nguồn sự thật), `MQTTPublisher` (gửi gói tin qua TLS 1.3), `CryptoEngine` (tính HKDF, AES-256-GCM, HMAC-SHA256). | PostgreSQL Driver, Mosquitto Client, Thư viện Crypto |
+| **Controller** | mỗi module | Cung cấp các endpoint HTTP bảo mật (JWT Auth) phục vụ Web Dashboard của Quản trị viên (MVP có 1 vai trò duy nhất theo D-003, D-007): CRUD User, gán/khóa thẻ, quản lý máy trạm, phân zone, lập Schedule, tra cứu Audit Log (giải mã UID hiển thị cho Admin). Cung cấp endpoint cho Dashboard thực hiện HTTP Polling chu kỳ 3-5s (NFR-P03). | Service cùng module |
+| **MqttGateway** | distribution | Lắng nghe các topic từ máy trạm qua Mosquitto Broker (TLS 1.3): topic heartbeat `lab/workstation/{id}/heartbeat`, topic Hello `lab/workstation/{id}/hello` và topic audit `lab/workstation/{id}/outbox`. Chuyển tiếp bản tin cho các service tương ứng. | SyncService, IngestService |
+| **Identity** | identity | Quản lý vòng đời User, nhóm và thẻ. Khi lưu UID thẻ, dùng `UidVault` để mã hóa bằng AES-256-GCM và sinh HMAC-SHA256 Blind Index phục vụ tìm kiếm an toàn mà không để lộ UID gốc (ADR-007). | PostgreSQL, `shared/crypto` |
+| **Device** | device | Quản lý máy trạm theo từng zone. Hỗ trợ quy trình Đăng ký tự động Zero-Touch (D-010): tiếp nhận yêu cầu đăng ký qua `EnrollmentRequest` khi boot từ Master Image sạch (tự sinh keypair Ed25519) hoặc khi đăng ký lại trùng MAC/`machine_id` (P1-4, D-010); mọi yêu cầu đều chờ Admin duyệt, không có tự động duyệt (D-014); yêu cầu trùng máy đã có hoặc trùng yêu cầu khác đang chờ mang cờ `duplicate_mac_detected = true` (không làm gián đoạn máy đang chạy) và chỉ được duyệt thành cài lại máy đó hoặc từ chối; khi Admin duyệt: gán Zone, tạo/cập nhật `Workstation`, tăng `key_version` (cài lại), thu hồi serial cũ và sinh lại CRL cho Mosquitto, cấp Client Certificate mTLS và khóa `K_m`. Dùng `shared/crypto` để sinh khóa riêng của từng máy trạm: `K_m = HKDF(master_key, mqtt_identity || ":" || key_version)` (theo ADR-007, server không cần lưu từng khóa rời). Tích hợp `DeletionGuard` (BR-017) ngăn chặn xóa máy trạm hoặc zone đang được Schedule tham chiếu. | PostgreSQL, `shared/crypto` |
+| **Scheduling** | scheduling | Quản lý ca học ba chiều (`ai + ở đâu + khi nào`). Tuân thủ quy tắc **BR-016: Hợp quyền (Union)** — chỉ cần một Schedule khớp là được phép vào, không có luật deny, do đó không có khái niệm xung đột lịch về mặt thời gian. Tuy nhiên, nếu hai schedule trùng khung giờ nhưng chỉ định hai target profile khác nhau (và cả hai đều tồn tại/hợp lệ trên máy), Agent sẽ từ chối với lý do `ambiguous_profile` (P2-6). Server API phát hiện hoặc hiển thị cảnh báo này khi Admin cấu hình lịch. Phát sự kiện để Distribution Engine dựng lại snapshot cho máy trạm liên quan. | PostgreSQL |
+| **SnapshotService, OutboxWorker** | distribution | Dựng bản snapshot cá nhân hóa cho từng máy trạm:<br>1. Truy vấn **TOÀN BỘ Schedule liên quan đến máy trạm** (INV-012), không lọc theo giờ hiện tại (việc lọc theo giờ thực tế thuộc trách nhiệm của PC theo CR-001; giữ snapshot không đổi theo thời gian nên chỉ tăng version khi nội dung thật sự đổi).<br>2. Dùng khóa máy `K_m` tính `CardMatchKey = HMAC-SHA256(K_m, "uid-match-v1" ‖ UID)` cho các thẻ liên quan (ADR-007), ký snapshot bằng HMAC theo `K_m` (ADR-003).<br>3. Publish snapshot dạng Retained Message vào topic `lab/workstation/{id}/snapshot` (QoS 1).<br>4. Định kỳ chạy `ReconcileWorker` (lúc khởi động server và theo chu kỳ, theo kịch bản EF-4 của schedule-sync) để đảm bảo mọi máy trạm đều nhận đủ snapshot mới nhất. | PostgreSQL, MqttGateway, `shared/crypto` |
+| **SyncService** | distribution | Xử lý yêu cầu gia hạn thời hạn tin cậy (Lease Duration `D = 7 ngày`): **CHỈ cấp phát gia hạn Lease khi PC báo cáo `acked_version == desired_version`** (khắc phục triệt để lỗ hổng BR-006). Publish bản tin xác nhận gia hạn vào topic `lab/workstation/{id}/lease`. | PostgreSQL, MqttGateway |
+| **IngestService, HistoryService** | operations | - Tiếp nhận Heartbeat: Đóng vai trò là **nguồn sự thật duy nhất** xác định trạng thái online/offline của máy trạm (BR-019).<br>- Tiếp nhận Audit Outbox: Lưu trữ bản ghi quẹt thẻ với UID đã mã hóa và `uid_index` (HMAC), chỉ giải mã UID khi Admin tra cứu trên Dashboard. Áp dụng từng bản ghi riêng; bản ghi lỗi lưu nguyên văn để Admin xem mà không chặn lô (D-015); phản hồi ACK lũy tiến theo `outbox_seq`. | PostgreSQL, MqttGateway, `shared/crypto` |
 
 ---
 
@@ -245,10 +205,7 @@ flowchart TD
 
 Nhằm đảm bảo tính mở rộng, khả năng kiểm thử độc lập và ngăn ngừa việc kiến trúc bị suy thoái trong quá trình triển khai mã nguồn, hệ thống tuân thủ nghiêm ngặt các quy tắc sau:
 
-1. **Quy tắc phụ thuộc tại Server (Ports & Adapters):**
-   - `Domain Entities` là trung tâm, hoàn toàn độc lập và không phụ thuộc vào bất kỳ framework hoặc cơ sở dữ liệu nào.
-   - `Application Services` chỉ phụ thuộc vào `Domain Entities` và các interfaces trừu tượng (Ports: Repositories, CryptoPort, MqttPort).
-   - `Infrastructure Adapters & Interface Controllers` nằm ở vòng ngoài cùng, phụ thuộc vào Ports và Application. Tuyệt đối không có chiều phụ thuộc từ Application ngược ra Adapters cụ thể.
+1. **Quy tắc phụ thuộc tại Server:** xem [dependency-rules.md](dependency-rules.md) §1.1 và §2.
 
 2. **Quy tắc phân ly tại Edge (PC):**
    - **Tách rời giữa Quyết định Nghiệp vụ và Thực thi OS (D-005):** `Rule Evaluator` chỉ quan tâm dữ liệu nghiệp vụ (Snapshot, Thời gian, Lease) để ra quyết định `granted` hoặc `denied`. Nó không quan tâm tiến trình Linux OS được tạo bằng cơ chế nào.
