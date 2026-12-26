@@ -421,7 +421,7 @@ export function EnrollmentPage() {
                           <TD className="text-xs">
                             {isReinstall && req.duplicate_of && (
                               <StatusPill tone="warn">
-                                Trùng máy <span className="font-mono">{req.duplicate_of.mqtt_identity}</span>
+                                <span>Trùng máy <span className="font-mono">{req.duplicate_of.mqtt_identity}</span></span>
                               </StatusPill>
                             )}
                             {isDuplicateOther && (
@@ -451,7 +451,7 @@ export function EnrollmentPage() {
                                 disabled={inFlight}
                                 onClick={() => setReinstallTarget(req)}
                               >
-                                Duyệt cài lại <span className="font-mono">{req.duplicate_of.mqtt_identity}</span>
+                                <span>Duyệt cài lại <span className="font-mono">{req.duplicate_of.mqtt_identity}</span></span>
                               </Button>
                             )}
                             {isDuplicateOther && (

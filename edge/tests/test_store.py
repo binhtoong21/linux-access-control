@@ -1,6 +1,7 @@
 """edge.db store: snapshot apply rules, atomic write-ahead, sessions, outbox, recovery (ADR-003, D-005, D-017)."""
 
 import json
+import os
 import sqlite3
 from datetime import datetime
 
@@ -64,6 +65,19 @@ def store(tmp_path):
     assert report is None
     yield s
     s.close()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX file modes")
+@pytest.mark.parametrize("existing", [False, True])
+def test_database_files_are_readable_by_the_owner_only(tmp_path, existing):
+    path = tmp_path / "edge.db"
+    if existing:  # left by a version that used the default umask
+        sqlite3.connect(path).execute("CREATE TABLE t (x)").connection.close()
+        path.chmod(0o644)
+    s, _ = Store.open(path, IDENT, "boot-1", clock=lambda: NOW)
+    modes = {p.name: p.stat().st_mode & 0o777 for p in tmp_path.iterdir()}
+    s.close()
+    assert modes == {"edge.db": 0o600, "edge.db-wal": 0o600, "edge.db-shm": 0o600}
 
 
 def test_fresh_store_has_no_data_and_mirrors_identity(store):
