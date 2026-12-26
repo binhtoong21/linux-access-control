@@ -274,7 +274,7 @@ Header `Authorization: Bearer <fetch_code>`.
 
 | Client → Endpoint | Chiến lược | Ghi chú |
 |---|---|---|
-| Agent → `POST /workstations/enroll` | Thử lại khi lỗi mạng/5xx | Backoff có jitter như MQTT (1s → 60s, ADR-002 §6) |
+| Agent → `POST /workstations/enroll` | Thử lại khi lỗi mạng/5xx | Backoff có jitter (1s → 60s, ADR-002 §6) |
 | Agent → `GET …/status` | Hỏi định kỳ `poll_interval_sec` | Lỗi mạng thì backoff; 401 thì dừng và ghi log |
 | Dashboard → API | Không tự thử lại thao tác ghi | Hiển thị lỗi cho Admin; danh sách máy tự làm mới mỗi 10s (NFR-P03) |
 

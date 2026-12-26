@@ -6,7 +6,7 @@
 |---|---|
 | **Status** | Accepted |
 | **Date** | 2026-11-11 |
-| **Deciders** | Nhóm tác giả ĐATN & Giảng viên hướng dẫn |
+| **Deciders** | Bình |
 | **Supersedes** | Quyết định Phương án B trong Spike S4 (Tài khoản riêng `stu_<id>`) |
 
 ---

@@ -235,7 +235,7 @@ Một nơi duy nhất cho mọi tham số trước đây ghi "chốt sau". Giá 
 | Teardown | 2s SIGTERM, tổng 3s, thêm tới 5s | Agent | ADR-008, S7b |
 | PAM chờ Agent | 3s | `pam_nfc.so` | ADR-005 |
 | Ngưỡng fallback greeter | 3 crash / 60s | Wrapper | < giới hạn 5 lần/10s của systemd (S10) |
-| Backoff kết nối lại | 1s → 60s, jitter [0.8, 1.2] | Agent | ADR-002 §6 |
+| Backoff kết nối lại | 1s → 60s | Agent | Jitter [0.8, 1.2] chỉ có ở lúc đăng ký máy (ADR-002 §6) |
 | MQTT Session Expiry | 1h | Agent | ADR-002 §3 |
 | Cửa sổ gộp thay đổi trước khi dựng snapshot | 2s | Server | Gộp sửa hàng loạt thành một version |
 | Reconcile định kỳ | 1h | Server | Lưới an toàn cho XINV-005 |

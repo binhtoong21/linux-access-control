@@ -6,7 +6,7 @@
 |---|---|
 | **Status** | Accepted (2026-11-11, sau Spike S10) |
 | **Date** | 2026-11-10 |
-| **Deciders** | Nhóm tác giả ĐATN & Giảng viên hướng dẫn |
+| **Deciders** | Bình |
 | **Supersedes** | Không |
 
 ---

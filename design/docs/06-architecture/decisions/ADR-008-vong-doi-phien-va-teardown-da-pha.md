@@ -6,7 +6,7 @@
 |---|---|
 | **Status** | Accepted |
 | **Date** | 2026-11-11 |
-| **Deciders** | Nhóm tác giả ĐATN & Giảng viên hướng dẫn |
+| **Deciders** | Bình |
 | **Supersedes** | Tách một phần nội dung kết thúc phiên khỏi [ADR-004](ADR-004-mo-hinh-profile-os-dung-chung.md) |
 
 ---

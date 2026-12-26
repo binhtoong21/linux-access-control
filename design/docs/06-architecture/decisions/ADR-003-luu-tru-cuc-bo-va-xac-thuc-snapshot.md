@@ -6,7 +6,7 @@
 |---|---|
 | **Status** | Accepted (2026-11-11; bằng chứng S5 có giới hạn, xem Decision Drivers) |
 | **Date** | 2026-11-10 |
-| **Deciders** | Nhóm tác giả ĐATN & Giảng viên hướng dẫn |
+| **Deciders** | Bình |
 | **Supersedes** | Quyết định lưu file Snapshot JSON rời trong Spike S5 |
 
 ---
