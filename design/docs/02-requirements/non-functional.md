@@ -13,8 +13,8 @@
 ## Performance
 | ID | Yêu cầu |
 |----|---------|
-| NFR-P01 | Quẹt thẻ cho kết quả gần như tức thì vì không qua mạng |
-| NFR-P02 | Thay đổi trên server đến PC online trong thời gian ngắn, có thể quan sát được trên dashboard |
+| NFR-P01 | Quẹt thẻ cho kết quả gần như tức thì vì không qua mạng: Agent trả lời trong 1 giây, desktop hiện trong 10 giây (p95). Đo ở [S12](../../../spike-results/s12-measurements.md); khi phải diệt tiến trình của người trước thì thêm khoảng 2 giây (ADR-008) |
+| NFR-P02 | Thay đổi trên server đến PC online trong 10 giây (p95, 40 máy, đo ở [S12](../../../spike-results/s12-measurements.md)), có thể quan sát được trên dashboard |
 | NFR-P03 | Dashboard phản ánh trạng thái máy gần realtime |
 
 ## Security

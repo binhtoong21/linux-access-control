@@ -103,7 +103,7 @@ Chi tiết: [swipe-login.md](design/docs/05-behavior/sequences/swipe-login.md), 
 | M4 | Dashboard quản trị | ✅ |
 | M5 | Gói `.deb` cho máy trạm, bộ cài server production, sao lưu, runbook vận hành | ✅ |
 
-**Giới hạn đã biết.** Thử đầu đọc thật với 10 thẻ NTAG215 (100 lần quẹt nhanh kiểu "bíp là nhấc"): 84 lần tới `pcscd`, Agent ghi nhận 82, nên người dùng cần nhìn màn hình để biết đã nhận thẻ. Chưa thử Mifare Classic 1K, đầu đọc dòng khác, máy thật (bare-metal) và tải nhiều máy kết nối lại cùng lúc. Bằng chứng từng phần ở [spike-results](spike-results/README.md).
+**Giới hạn đã biết.** Thử đầu đọc thật với 10 thẻ NTAG215 (100 lần quẹt nhanh kiểu "bíp là nhấc"): 84 lần tới `pcscd`, Agent ghi nhận 82, nên người dùng cần nhìn màn hình để biết đã nhận thẻ. Chưa thử Mifare Classic 1K, đầu đọc dòng khác và máy thật (bare-metal). Tải 40 máy đã đo bằng máy giả lập trên một máy tính (S12), chưa đo trên mạng phòng máy. Bằng chứng từng phần ở [spike-results](spike-results/README.md).
 
 ## Cấu trúc repository
 
@@ -120,7 +120,7 @@ deploy/
   dev/            PostgreSQL + Mosquitto bằng Docker, sinh CA dev
   prod/           Bundle, cài đặt, PKI, rollback, sao lưu
 design/           Tài liệu phân tích và thiết kế 01–11, ADR, nhật ký quyết định
-spike-results/    Kế hoạch và kết quả thực nghiệm S0–S11
+spike-results/    Kế hoạch và kết quả thực nghiệm S0–S12
 ```
 
 ## Bắt đầu nhanh (môi trường dev)

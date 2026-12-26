@@ -1047,3 +1047,15 @@ Trạng thái service ngầm:
   - Quẹt sau hồi phục ra `noop`.
   - Khởi động lại `pcscd` lúc thẻ đang nằm: không có quẹt lặp. Nhấc ra và đặt lại: đúng một lần.
 - **Hệ quả:** Bài thử hotplug phải gồm cả trường hợp `pcscd` khởi động lại, không chỉ rút và cắm đầu đọc.
+
+---
+
+### 8.27. Thực nghiệm S12: Đo Hiệu Năng, Chạy Lại Ca Lỗi, Nhân Bản Máy, So Với SSSD (2026-12-26)
+- **Bối cảnh:** Yêu cầu hiệu năng chưa có con số, và các ca lỗi mới đo bằng script thử của S7b, trước khi có gói Agent.
+- **Cách làm:** 40 máy giả lập (`tools/load-test/`), 50 lượt đăng nhập nối tiếp và 7 lượt ca lỗi trên vm2, 3 bản sao máy ảo từ một ảnh gốc, SSSD với OpenLDAP trong container.
+- **Sự cố khi chạy:**
+  - Lượt đo đăng nhập đầu dừng ở lượt thứ 5: GNOME kẹt khi bị yêu cầu đăng xuất 1 giây sau khi khởi động. Chờ 5 giây rồi chạy lại từ đầu, chỉ dùng số của lượt sau.
+  - Lượt đo hết giờ học đầu kẹt gần 3 giờ: script lấy nhầm bản ghi phiên mang ngày tương lai do ca chỉnh giờ để lại. Sắp theo thứ tự ghi thay vì theo giờ, thêm giới hạn thời gian, chạy lại đạt 3/3.
+  - vm2 ngừng chạy một lần trong 50 lượt, làm một lượt mất 91,6 giây. Giữ lượt đó trong bảng và ghi rõ.
+- **Kết quả:** xem [s12-measurements.md](s12-measurements.md).
+- **Hệ quả:** NFR-P01 và NFR-P02 có con số; checklist Master Image thêm mục 13 (dán nhãn theo tên trên màn hình, sinh lại khóa SSH).
