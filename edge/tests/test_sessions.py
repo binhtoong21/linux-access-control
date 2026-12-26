@@ -26,6 +26,8 @@ class FakeOS:
         self.teardowns: list[str] = []
         self.notes: list[tuple[str, str]] = []
         self.stuck = False
+        self.restored: list[tuple[str, int]] = []  # account, teardowns done before it
+        self.restore_ok = True
 
     def gui_session(self, username):
         return self.sessions.get(username)
@@ -38,6 +40,10 @@ class FakeOS:
             return TeardownResult(False, True, 5.0)
         self.sessions.pop(username, None)
         return TeardownResult(True, True, 2.2)
+
+    def restore_home(self, username):
+        self.restored.append((username, len(self.teardowns)))
+        return self.restore_ok
 
     def notify(self, username, title, body):
         self.notes.append((username, title))
@@ -216,6 +222,15 @@ class TestReplacement:
         assert {"event": "teardown_wait"} in pushed and {"event": "teardown_failed"} in pushed
         assert store.outbox_batch()[-1]["payload"]["kind"] == "teardown_failed_stuck_resource"
         assert store.active_session() is not None
+
+    def test_settings_are_restored_once_nothing_of_the_account_runs(self, env):
+        _, os_, _, mgr, _ = env
+        granted = Decision(Outcome.GRANTED, "granted", target_os_username="student")
+        assert mgr.make_room(granted) and os_.restored == [("student", 1)]
+        os_.restore_ok = False  # e.g. disk full: the machine must stay usable
+        assert mgr.make_room(granted)
+        os_.stuck = True
+        assert not mgr.make_room(granted) and len(os_.restored) == 2
 
 
 class TestRecovery:

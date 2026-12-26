@@ -113,7 +113,7 @@ flowchart TD
      - **Thời gian từ Login -> GNOME Desktop sẵn sàng:** Min **4825 ms**, Mean **5793 ms**, P95/Max **7133 ms**.
      - *Lưu ý hạ tầng & giới hạn bằng chứng:* Ở Lần chạy 1 với `stress-ng` mức ưu tiên `nice 0` trên VM 2 vCPU, xung đột CPU với `snapd-desktop-integration.service` gây soft lockup nhân (198s ở chu kỳ 09; 0 lỗi D-Bus) -> đã hạ `stress-ng` xuống `nice -n 10` ở Lần chạy 2 (`Load1m` `2.30`–`8.58`) và ghi nhận khuyến nghị gỡ `snapd-desktop-integration` ở Master Image (ADR-004). Kích hoạt đăng nhập trong S7b mô phỏng qua socket cục bộ (thay vì quẹt thẻ ACR122U vật lý 20 lần) và chạy trực tiếp `lab_greeter.py` chưa bọc `lab-greeter-wrapper.sh`.
    - Chi tiết xem tại [Spike S7b Result](../../../../spike-results/s7b-teardown-gnome-e2e.md). Với bằng chứng S7b hoàn chỉnh, **ADR-008** chính thức chuyển sang trạng thái **Accepted**.
-6. **Bảo tồn Dữ liệu Bài tập (BR-009):** Tuyệt đối **không can thiệp, không xóa tệp tin trong `/home/<username>`**. Việc dọn dẹp file do giảng viên hoặc kỹ thuật viên thực hiện định kỳ.
+6. **Bảo tồn Dữ liệu Bài tập (BR-009):** Tuyệt đối **không can thiệp, không xóa bài làm trong `/home/<username>`**. Sau teardown và trước khi trao quyền, phần cấu hình (mục ẩn, `snap/`, `bin/`) được trả về bản mẫu nếu máy có (D-042). Việc dọn dẹp file do giảng viên hoặc kỹ thuật viên thực hiện định kỳ.
 
 ---
 

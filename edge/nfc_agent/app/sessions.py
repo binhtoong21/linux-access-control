@@ -29,6 +29,8 @@ class OsPort(Protocol):
 
     def teardown(self, username: str, on_stuck: Callable[[], None] | None = None) -> TeardownResult: ...
 
+    def restore_home(self, username: str) -> bool: ...
+
     def notify(self, username: str, title: str, body: str) -> None: ...
 
 
@@ -98,6 +100,13 @@ class SessionManager:
                 )
                 self._push({"event": "teardown_failed"})
                 return False
+        # Only now that nothing of the account runs. A failure (disk full) must not lock everybody out of the machine.
+        if decision.target_os_username and not self._os.restore_home(decision.target_os_username):
+            log.error(
+                "settings of %s not restored: see journalctl -u nfc-home@%s",
+                decision.target_os_username,
+                decision.target_os_username,
+            )
         if old is not None:
             self._store.end_session(old.session_id, "abandoned", decision.replaces, "reported", self._wall())
         return True

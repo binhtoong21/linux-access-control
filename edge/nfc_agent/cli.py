@@ -19,6 +19,8 @@ from .infra.identity import IdentityMissing
 
 log = logging.getLogger("nfc_agent")
 
+HOME_TOOL = "/usr/lib/nfc-agent/nfc-home"
+
 
 def _idle(reason: str) -> int:
     """Stay up doing nothing: exiting would make systemd restart the agent every second (and re-enroll each time)."""
@@ -58,6 +60,9 @@ def main(argv: list[str] | None = None) -> int:
     sw.add_argument("uid")
     ap = sub.add_parser("apply-snapshot", help="apply a signed snapshot file (offline/dev; normally via MQTT)")
     ap.add_argument("payload", type=Path, help="raw snapshot bytes; signature read from <payload>.sig")
+    home = sub.add_parser("home-template", help="settings a shared account gets back before every login (D-042)")
+    home.add_argument("action", choices=["save", "remove"])
+    home.add_argument("account")
     sub.add_parser("status")
     args = p.parse_args(argv)
 
@@ -94,6 +99,8 @@ def main(argv: list[str] | None = None) -> int:
             subprocess.run(["systemctl", "restart", "nfc-agent"], check=True)
             print("nfc-agent restarted: it sends a new enrollment request; approve it as a reinstall on the Dashboard")
         return 0
+    if args.cmd == "home-template":
+        return subprocess.run([HOME_TOOL, args.action, args.account]).returncode
     if args.cmd == "simulate-swipe":
         reply = _control({"cmd": "simulate_swipe", "uid": args.uid})
     elif args.cmd == "apply-snapshot":

@@ -7,8 +7,8 @@
 **Trong phạm vi:** quyết định đăng nhập tại máy trạm, dữ liệu snapshot/lease, kênh Server ⇄ Edge, đăng ký máy, nhật ký kiểm toán, Dashboard quản trị.
 
 **Ngoài phạm vi (thực tế được chấp nhận của phòng máy dùng chung):**
-- Dữ liệu trong `/home/<profile>` dùng chung, trình duyệt còn đăng nhập sẵn, file bài tập của người trước (D-009.4).
-- Người có quyền vật lý với máy: mở case, đổi BIOS, boot từ USB. Biện pháp ngoài hệ thống: mật khẩu BIOS, khóa thứ tự boot, khóa case (khuyến nghị ở `deployment.md`).
+- File bài tập của người trước trong `/home/<profile>` dùng chung: ai vào sau cũng đọc, sửa, xóa được (D-009.4). Trên máy không có bản mẫu home (D-042), điều này gồm cả trình duyệt còn đăng nhập sẵn.
+- Người có quyền vật lý với máy: mở case, đổi BIOS, boot từ USB. Biện pháp ngoài hệ thống: mật khẩu BIOS, khóa thứ tự boot, mật khẩu GRUB, khóa case (`deployment.md`, Master Image mục 11).
 - Thẻ bị sao chép UID: UID là định danh công khai (D-013.1). Hệ thống không tuyên bố chống clone thẻ; thẻ demo là static-UID.
 - Mạng trường bị tấn công diện rộng (DoS hạ tầng): hệ thống chỉ bảo đảm máy không tự khóa nhờ lease (NFR-A01).
 
@@ -63,6 +63,7 @@ MVP có một vai trò quản trị (D-007). Ma trận ghi cả các tác nhân 
 | **S** | Gửi yêu cầu đăng ký giả mang MAC/hostname của máy thật | Đăng ký | Admin luôn duyệt; trùng với máy đã có hoặc yêu cầu khác đang chờ thì gắn cờ, chỉ duyệt thành cài lại hoặc từ chối (D-014.1–2) | ✅ Thiết kế |
 | **S** | Dùng chứng chỉ cũ (ổ đĩa máy cài lại, máy bị vô hiệu hóa) để mạo danh máy | Broker | CRL + khởi động lại broker (D-014.5) | ✅ S9 |
 | **S** | Tiến trình thường giả làm PAM để lấy quyền đăng nhập | Socket PAM | `SO_PEERCRED` chỉ nhận UID 0; socket `0660 root:root` | ✅ S2 |
+| **S** | Để lại chương trình tự chạy trong home dùng chung để nó chạy trong phiên, dưới tên của người sau | Máy trạm | Cấu hình được trả về bản mẫu trước mỗi lần đăng nhập (D-042); `cron` và `at` bị cấm, tiến trình cũ bị diệt (D-037). Máy không có bản mẫu thì không được bảo vệ | ✅ Kiểm trên vm2 |
 | **T** | Sửa snapshot trên broker hoặc chép snapshot máy khác | MQTT | HMAC theo `K_m` trên toàn byte payload, có `workstation_id` và `version` bên trong (ADR-003) | ✅ Thiết kế, S8 (parity) |
 | **T** | Phát lại lease cũ để kéo dài thời hạn tin cậy | MQTT | Lease phải nhắc lại `lease_nonce` vừa gửi, dùng một lần, mất theo kết nối (D-018.4, D-028.2); snapshot cũ/cùng version không gia hạn | ✅ Thiết kế |
 | **T** | Giả lô outbox (`records` rỗng, `to_seq` lớn) để Server ký ACK, khiến máy xóa nhật ký chưa gửi; phát lại ACK cũ | MQTT | Lô outbox ký HMAC theo `K_m` (tag `outbox-v1`), Server kiểm trước khi đọc; ACK nhắc lại `batch_id` ngẫu nhiên, máy chỉ xóa theo ACK của lô đang chờ (D-030) | ✅ Thiết kế, test đơn vị |

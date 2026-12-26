@@ -58,7 +58,7 @@ Bản ghi nhật ký phản ánh quyết định của Agent (`LoginDecision`), 
 1. **Khai báo và Tự phát hiện Profile (Auto-Discovery, P2-1, P2-3):** Tài khoản OS dùng chung được kỹ thuật viên tạo sẵn trên máy trạm (qua Master Image hoặc `adduser`). Khi khởi động (Hello) hoặc gửi Heartbeat, Agent tự động quét danh sách tài khoản hợp lệ trên máy (các user thuộc nhóm hạn chế `labstudent`, UID ≥ 1000) và báo cáo danh mục profile hiện có lên Server (`WorkstationProfilesDiscovered`). Server quản lý metadata của profile: cờ bật/tắt (`enabled`/`disabled`) và profile mặc định (`is_default`) do Admin cấu hình.
 2. **Chỉ định Profile đích qua `target_os_username` và Agent-side Resolve (A1, P2-1):** Schedule chỉ định `target_os_username` (ví dụ `student`, `labuser`) hoặc để trống để nhận profile mặc định của máy. Khi dựng Snapshot, server chỉ gửi chuỗi `target_os_username` thô kèm cờ metadata. Việc ánh xạ và thẩm định profile được thực hiện tại **Agent (Agent-side resolve)** đối chiếu với allowlist cục bộ của máy trạm. Dashboard hiển thị cảnh báo tĩnh nếu phát hiện máy trong Zone thiếu profile mà Schedule yêu cầu.
 3. **Cấm mơ hồ Profile (No Ambiguity):** Khi hợp quyền nhiều Schedule khớp cho một lần quẹt (BR-016), nếu các Schedule này trỏ tới nhiều `target_os_username` khác nhau, kết quả là **mơ hồ và bị từ chối tuyệt đối** (`denied(ambiguous_profile)`). Không chọn ngầm theo thứ tự hay độ ưu tiên ngầm định.
-4. **Giới hạn an toàn dữ liệu dùng chung (Non-Goals):** Hệ thống chỉ đóng vai trò Gatekeeper (kiểm soát truy cập), tuyệt đối không can thiệp, không quét, không xóa file/thư mục home cục bộ. Dữ liệu duyệt web (cookies), lịch sử terminal và file bài tập nằm trong `/home/<os_username>` là đặc thù dùng chung của phòng lab; việc dọn dẹp file định kỳ thuộc trách nhiệm của kỹ thuật viên/giảng viên (ngoài phạm vi hệ thống). Khuyến nghị sinh viên nộp bài qua LMS/hệ thống trực tuyến và chủ động đăng xuất tài khoản web cá nhân trước khi kết thúc ca.
+4. **Giới hạn an toàn dữ liệu dùng chung (Non-Goals):** Hệ thống chỉ đóng vai trò Gatekeeper (kiểm soát truy cập), tuyệt đối không can thiệp, không quét, không xóa file/thư mục home cục bộ *(D-042: trừ phần cấu hình, khi máy có bản mẫu)*. Dữ liệu duyệt web (cookies), lịch sử terminal và file bài tập nằm trong `/home/<os_username>` là đặc thù dùng chung của phòng lab; việc dọn dẹp file định kỳ thuộc trách nhiệm của kỹ thuật viên/giảng viên (ngoài phạm vi hệ thống). Khuyến nghị sinh viên nộp bài qua LMS/hệ thống trực tuyến và chủ động đăng xuất tài khoản web cá nhân trước khi kết thúc ca.
 
 ### D-010: Quy trình Đăng ký máy tự động, Duyệt Re-enroll và Xác thực mTLS (P1-4)
 1. **Chuẩn hóa Master Image (Sysprep sạch):** Đĩa mẫu được làm sạch trước khi nhân bản (clone hàng loạt qua Clonezilla/PXE): xóa trắng `/etc/machine-id` (hoặc để uninitialized theo khuyến cáo của systemd), xóa mọi credential/keypair cũ của Agent (thư mục `/var/lib/nfc-agent/identity/`: khóa, chứng chỉ, `K_m`); giữ lại chứng chỉ CA của server `/etc/nfc-agent/ca.pem` làm neo tin cậy (D-014).
@@ -146,6 +146,21 @@ Admin được tắt profile đang là mặc định, hoặc để máy không c
 
 Yêu cầu cho Dashboard (M4): profile mặc định là nút chọn một (không bỏ chọn được); tắt profile đang là mặc định phải qua hộp xác nhận nêu rõ hệ quả.
 **Nguồn:** [08-api/api.md](08-api/api.md) "Zone và Máy trạm", FR-007, D-009, D-019.
+
+### D-042: Trả lại cấu hình của profile dùng chung trước mỗi lần đăng nhập, giữ nguyên bài làm (sửa D-009.4, BR-009, ADR-004 §3, ADR-008 §2.6)
+
+**Vấn đề:** home dùng chung giữ cả cấu hình của người trước. Một mục tự khởi động, một dòng trong `.bashrc` hay một dịch vụ `systemd --user` để lại sẽ chạy trong phiên của mọi người vào sau, dưới tên của họ. D-037 chỉ dọn tiến trình nên không chặn được. Trình duyệt còn đăng nhập sẵn cũng nằm ở phần này.
+
+1. **Ranh giới:** *cấu hình* là mọi mục ẩn ở gốc home (`.config`, `.local`, `.bashrc`, `.mozilla`, `.ssh`…) cùng `snap/` và `bin/`. *Bài làm* là mọi tệp và thư mục còn lại (`Desktop`, `Documents`…), không bao giờ bị đụng tới, kể cả mục ẩn bên trong chúng.
+2. **Chỉ bật khi có bản mẫu.** Kỹ thuật viên chuẩn bị home, đăng xuất rồi chạy `sudo nfc-agent home-template save <profile>`. Máy không có bản mẫu giữ nguyên hành vi cũ. Bản mẫu nằm ở `/var/lib/nfc-home-template/`, root ghi, profile chỉ đọc.
+3. **Thời điểm:** ngay sau khi Agent dọn xong tiến trình (D-037) và trước khi trao quyền cho PAM, nên không ai chen được vào giữa.
+4. **Chạy bằng chính tài khoản dùng chung** (`nfc-home@<profile>.service`), không phải root: người trước có đặt symlink hay đổi quyền thế nào cũng chỉ ảnh hưởng tệp của chính tài khoản đó. Agent vẫn `ProtectHome=read-only`.
+5. **Đổi tên trước, xóa sau.** Cấu hình cũ được chuyển sang một thư mục tạm rồi mới xóa trong lúc người sau đang đăng nhập, nên số lượng tệp người trước để lại không làm chậm lượt quẹt.
+6. **Khôi phục lỗi thì vẫn cho đăng nhập** và ghi log: phần cũ đã được chuyển đi, còn chặn đăng nhập sẽ khóa cả máy chỉ vì đĩa đầy.
+
+**Bằng chứng (vm2, 2026-12-26, gói `0.1.0-11`, quẹt giả lập, GNOME thật):** người thứ nhất cài mục tự khởi động, dịch vụ `systemd --user`, sửa `.bashrc`, tạo `bin/`, `.mozilla` và 30 000 tệp trong `.cache`; người thứ hai quẹt 1 giây sau khi người thứ nhất đăng xuất. Không có bản mẫu: cả hai chương trình chạy trong phiên người thứ hai. Có bản mẫu: không chương trình nào chạy, không còn mục nào, hai tệp bài làm còn nguyên. Bước khôi phục mất 0,12–0,15 giây; desktop hiện sau 5,7 giây kể từ lúc đăng xuất, so với 5,6 giây khi không có bản mẫu. Mỗi trường hợp một lần chạy. Bản mẫu hỏng: người thứ hai vẫn vào được và chương trình cài sẵn cũng không chạy.
+
+**Giới hạn:** tệp trong phần bài làm có thể chứa chương trình, nhưng chỉ chạy khi người sau tự mở. Phần mềm môn học cài trong thư mục nhìn thấy được của home (ví dụ `~/miniconda3`) không được bảo vệ, cần cài ở `/opt`. Người dùng mất thiết lập cá nhân, phần mở rộng tự cài và đăng nhập web sau mỗi phiên; đó là chủ ý. Khôi phục lỗi chỉ thấy trong `journalctl -u nfc-home@<profile>`, chưa báo lên Dashboard.
 
 ### D-041: Các sửa nhỏ ở Server và bỏ Last Will (bổ sung D-015, D-026; thay phần LWT của ADR-002)
 
