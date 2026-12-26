@@ -70,6 +70,16 @@ class OutboxFull(RuntimeError):
     """Swipes are refused rather than losing audit records (swipe-login.md EF-3)."""
 
 
+def _restrict(path: Path) -> None:
+    """Owner only (0600), also for files of older versions. New -wal and -shm files copy the mode of the database."""
+    path.touch(mode=0o600)
+    for suffix in ("", "-wal", "-shm"):
+        try:
+            path.with_name(path.name + suffix).chmod(0o600)
+        except FileNotFoundError:
+            pass
+
+
 def _connect(path: Path) -> sqlite3.Connection:
     conn = sqlite3.connect(str(path), isolation_level=None, check_same_thread=False)
     conn.row_factory = sqlite3.Row
@@ -129,7 +139,8 @@ class Store:
     @classmethod
     def open(cls, path: Path, identity: Identity, boot_id: str, clock=time.time) -> tuple[Store, RecoveryReport | None]:
         report = None
-        if path.exists() and not cls._healthy(path):
+        _restrict(path)
+        if not cls._healthy(path):
             report = cls._quarantine(path, clock())
         conn = _connect(path)
         _migrate(conn)
