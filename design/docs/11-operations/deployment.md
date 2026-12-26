@@ -63,9 +63,23 @@ Gom từ D-006, D-009, D-010, D-014, ADR-004, ADR-005, ADR-006, S7b, S10, S11.
 | 8 | Ổn định | Gỡ/tắt `snapd-desktop-integration` (S7b) |
 | 9 | Tài khoản dự phòng | Tài khoản quản trị cục bộ có mật khẩu cho kỹ thuật viên (BR-004, D-007.2) |
 | 10 | Đồng hồ | NTP bật, `Asia/Ho_Chi_Minh` |
-| 10b | Bản mẫu home | Đăng nhập profile dùng chung, chỉnh như ý (trình duyệt, VS Code), đăng xuất, rồi `sudo nfc-agent home-template save student`. Bỏ qua bước này thì cấu hình người trước để lại sẽ theo sang người sau (D-042). Phần mềm môn học cài ở `/opt`, không cài trong home |
+| 10b | Bản mẫu home (**tùy chọn, mặc định không bật**) | Phòng thực hành thông thường: bỏ qua. Chỉ bật ở nơi cần môi trường sạch cho từng người, xem mục "Bản mẫu home" bên dưới (D-042) |
 | 11 | Phần cứng và khởi động | Mật khẩu BIOS, khóa thứ tự boot, mật khẩu GRUB (bên dưới). Thiếu mật khẩu GRUB thì ai cũng sửa được dòng khởi động để vào root |
 | 12 | **Làm sạch trước khi clone** | Xóa `/etc/machine-id` (để trống), xóa `/var/lib/nfc-agent/` (gồm `identity/` và `edge.db`); **giữ** `ca.pem` |
+
+### Bản mẫu home (tùy chọn)
+
+Không lưu bản mẫu thì home giữ nguyên giữa hai người, kể cả cấu hình và tài khoản web còn đăng nhập. Đây là mặc định và hợp với phòng thực hành. Bật khi cần môi trường sạch cho từng người, ví dụ phòng thi hoặc máy công cộng: đăng nhập profile dùng chung, chỉnh như ý, đăng xuất, rồi
+
+```bash
+sudo nfc-agent home-template save student     # bật, hoặc cập nhật bản mẫu
+sudo nfc-agent home-template remove student   # tắt
+```
+
+Cân nhắc trước khi bật:
+
+- **Mất sau mỗi lần đăng nhập, kể cả khi cùng một người vào lại:** mọi mục ẩn ở gốc home cùng `snap/` và `bin/`. Gồm cả tệp chưa lưu mà VS Code tự nhớ, thùng rác, khóa SSH, cấu hình git, gói `pip install --user`, dữ liệu của ứng dụng snap. Desktop, Documents, Downloads và các thư mục nhìn thấy khác giữ nguyên.
+- **Giảng viên chỉnh gì trong home** (extension VS Code, môi trường conda, thiết lập IDE) thì phải lưu lại bản mẫu trước lần quẹt kế tiếp, cần quyền sudo và làm trên từng máy. Phần mềm cài bằng `apt` hoặc ở `/opt` không bị ảnh hưởng.
 
 ### Mật khẩu GRUB
 
