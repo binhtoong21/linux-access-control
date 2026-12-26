@@ -248,7 +248,14 @@ export function CardsPage() {
     <div className="space-y-8">
       {/* SECTION 1: Tra cứu thẻ */}
       <div className="space-y-4">
-        <PageHeader title="Tra cứu thẻ" />
+        <PageHeader
+          title="Tra cứu thẻ"
+          actions={
+            <Link to="/cards/desk" className="inline-flex items-center justify-center h-8 px-3 rounded border border-control bg-surface text-ink hover:bg-canvas text-sm font-medium">
+              Gắn thẻ cho cả nhóm
+            </Link>
+          }
+        />
 
         {cardsErrorMsg && (
           <Notice tone="danger">{cardsErrorMsg}</Notice>

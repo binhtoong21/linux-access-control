@@ -16,6 +16,9 @@ export interface GroupView {
   updated_at: Date;
 }
 
+/** card_count: cards the member owns, locked ones included. */
+export type GroupMemberView = UserView & { card_count: number };
+
 export interface GroupChanges {
   name?: string;
   description?: string | null;
@@ -139,12 +142,13 @@ export class GroupsService {
     }
   }
 
-  async members(id: string): Promise<UserView[]> {
+  async members(id: string): Promise<GroupMemberView[]> {
     await this.view(this.db, id);
     return this.db
       .selectFrom('group_members')
       .innerJoin('users', 'users.id', 'group_members.user_id')
       .selectAll('users')
+      .select(sql<number>`(SELECT count(*)::int FROM cards c WHERE c.owner_id = users.id)`.as('card_count'))
       .where('group_members.group_id', '=', id)
       .orderBy('users.external_id')
       .execute();

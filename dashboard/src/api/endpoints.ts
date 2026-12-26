@@ -14,6 +14,7 @@ import type {
   EnrollmentRequest,
   EnrollmentStatus,
   Group,
+  GroupMember,
   ImportResult,
   IngestReject,
   IngestRejectResolvedFilter,
@@ -192,8 +193,8 @@ export function deleteGroup(id: string): Promise<void> {
   return api<void>('DELETE', `/groups/${encodeURIComponent(id)}`);
 }
 
-export function listGroupMembers(id: string): Promise<User[]> {
-  return api<User[]>('GET', `/groups/${encodeURIComponent(id)}/members`);
+export function listGroupMembers(id: string): Promise<GroupMember[]> {
+  return api<GroupMember[]>('GET', `/groups/${encodeURIComponent(id)}/members`);
 }
 
 export function addGroupMembers(id: string, user_ids: string[]): Promise<{ added: string[] }> {

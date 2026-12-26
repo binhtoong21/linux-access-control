@@ -118,6 +118,9 @@ export type UserDetail = User & {
   }[];
 };
 
+/** card_count: cards the member owns, locked ones included. */
+export type GroupMember = User & { card_count: number };
+
 export interface Group {
   id: string;
   name: string;

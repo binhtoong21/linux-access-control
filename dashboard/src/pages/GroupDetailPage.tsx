@@ -214,6 +214,12 @@ export function GroupDetailPage() {
           description={`${group.member_count} thành viên`}
           actions={
             <div className="flex items-center gap-2">
+              <Link
+                to={`/cards/desk?group_id=${encodeURIComponent(group.id)}`}
+                className="inline-flex items-center justify-center h-7 px-2.5 rounded border border-control bg-surface text-ink hover:bg-canvas text-xs font-medium"
+              >
+                Gắn thẻ
+              </Link>
               {!isEditing && (
                 <Button
                   variant="secondary"

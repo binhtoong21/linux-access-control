@@ -76,7 +76,8 @@
 | FR-070 | PC ghi mỗi lần quẹt thẻ vào nhật ký cục bộ, giữ qua mất mạng và khởi động lại | Must | MVP | BR-007 |
 | FR-071 | PC đẩy nhật ký lên server khi có kết nối; server loại trùng theo id | Must | MVP | |
 | FR-072 | Xem và lọc nhật ký theo user, máy, zone, thời gian, kết quả, UID thẻ (tra qua chỉ mục mù, ADR-007) | Must | MVP | |
-| FR-073 | Đăng ký thẻ từ bản ghi `unknown_card` (admin chọn bản ghi, gắn cho user) | Should | MVP | UID đã có sẵn trong nhật ký; gần như miễn phí |
+| FR-073 | Đăng ký thẻ từ bản ghi `unknown_card` (admin chọn bản ghi, gắn cho user; hoặc gắn lần lượt cho cả nhóm tại một máy) | Should | MVP | UID đã có sẵn trong nhật ký; gần như miễn phí |
+| FR-074 | Xem ai đã dùng máy trong một buổi của lịch (máy, giờ vào, giờ ra, ai chưa ghi nhận), xuất CSV | Should | MVP | Theo thẻ đã quẹt, không thay cho điểm danh. Chỉ đủ khi mọi máy trong zone đã gửi nhật ký về |
 
 ## Module 08: Quản trị
 | ID | Yêu cầu | Priority | Scope | Notes |
