@@ -11,6 +11,7 @@ Quyết định không có trong bảng này còn nguyên hiệu lực. Phần k
 | D-002 | Giá trị hạn tin cậy: 24 giờ → 7 ngày | D-040 |
 | D-003 | Nhập danh sách bằng CSV đã có, không còn là phần mở rộng | D-033 |
 | D-006 | Dọn tiến trình ở mọi lần đăng xuất và trước mọi lần đăng nhập | D-037 |
+| D-009.1, D-037.3 | Tài khoản dùng chung và các chặn đường vòng do lệnh `nfc-agent profile add` làm | D-045 |
 | D-006.6 | Gói `nfc-agent` tự tắt khóa màn hình và chuyển người dùng, không còn là bước tay | D-044 |
 | D-009.4 | Có thể trả cấu hình home về bản mẫu (tùy chọn, mặc định không bật) | D-042 |
 | D-010 | Mọi yêu cầu đăng ký đều do admin duyệt; cách xử lý trùng | D-014 |
@@ -165,6 +166,19 @@ Admin được tắt profile đang là mặc định, hoặc để máy không c
 
 Yêu cầu cho Dashboard (M4): profile mặc định là nút chọn một (không bỏ chọn được); tắt profile đang là mặc định phải qua hộp xác nhận nêu rõ hệ quả.
 **Nguồn:** [08-api/api.md](08-api/api.md) "Zone và Máy trạm", FR-007, D-009, D-019.
+
+### D-045: Một lệnh chuẩn bị và kiểm tra tài khoản dùng chung (sửa cách thực hiện D-009.1, D-037.3)
+
+**Vấn đề:** tạo tài khoản dùng chung và chặn đường vòng (SSH, `cron`, `at`, linger) là các bước tay. Thiếu phần chặn thì quẹt thẻ vẫn chạy bình thường nên không ai biết. Máy thử vm2 đã thiếu đúng phần này: một khóa SSH để lại trong home dùng chung cho phép vào tài khoản mà không cần thẻ và không cần lịch.
+
+1. `nfc-agent profile add <tài khoản>` tạo hoặc bổ sung tài khoản, chỉ sửa phần còn thiếu, không đụng dữ liệu trong home. `nfc-agent profile check <tài khoản>` chỉ kiểm tra. Kỹ thuật viên chủ động chạy; gói không tự tạo tài khoản lúc cài.
+2. **Từ chối tài khoản không phải để dùng chung:** `root` và tài khoản hệ thống, tài khoản có quyền sudo, tài khoản đang chạy lệnh, và tài khoản ngoài nhóm `labstudent` còn mật khẩu dùng được (có thể là của một người).
+3. **SSH** chặn theo nhóm bằng tệp riêng `/etc/ssh/sshd_config.d/00-nfc-agent.conf`, kết luận dựa trên cấu hình có hiệu lực (`sshd -T`). Cấu hình không hợp lệ thì hoàn tác.
+4. **Không tự sửa** `cron.allow`, `at.allow` và không xóa crontab có sẵn, chỉ báo. Không có lệnh xóa tài khoản vì dễ mất dữ liệu trong home. Gỡ gói vẫn giữ các chặn này.
+
+**Bằng chứng (vm2, 2026-12-27, gói `0.1.0-15`, mỗi ca một lần):** trước: SSH bằng khóa để lại vào được `student`; sau: bị từ chối, `crontab` bị từ chối, SSH của tài khoản quản trị vẫn vào được. Tạo tài khoản mới đạt đủ các mục; chạy lại không đổi gì. Bị từ chối đúng: `root`, tài khoản đang dùng, `www-data`, `nobody`, một tài khoản có mật khẩu. Cấu hình SSH đang hỏng: lệnh dừng, không thêm tệp.
+
+**Giới hạn:** `check` chạy tay, chưa báo lên Dashboard. Quyền tương đương root qua nhóm khác (ví dụ `docker`) không được kiểm tra.
 
 ### D-044: Gói `nfc-agent` tự tắt khóa màn hình và chuyển người dùng (sửa cách thực hiện D-006.6)
 

@@ -52,7 +52,7 @@ MVP có một vai trò quản trị (D-007). Ma trận ghi cả các tác nhân 
 | Server | Topic MQTT | Đọc mọi `hello/heartbeat/outbox`; ghi mọi `snapshot/lease/command` | Chứng chỉ riêng `CN = nfc-server` |
 | PAM `pam_nfc.so` | Socket `/run/nfc-agent.sock` | Hỏi Agent cho một lần đăng nhập đã staged | Agent kiểm `SO_PEERCRED` UID 0 (ADR-005) |
 | Greeter (`lightdm`) | Socket `/run/nfc/greeter-push.sock` | Nhận sự kiện quẹt, gửi `greeter_ready` | Socket `0770 root:lightdm` |
-| Profile `student` | Máy trạm | Phiên desktop trong hạn | Không sudo, `passwd -l`, `DenyGroups labstudent` cho SSH, tắt linger, khóa lock screen/switch user (BR-020, D-006) |
+| Profile `student` | Máy trạm | Phiên desktop trong hạn | Không sudo, `passwd -l`, `DenyGroups labstudent` cho SSH, tắt linger, khóa lock screen/switch user (BR-020, D-006); gói cài đặt làm và kiểm tra (D-044, D-045) |
 
 ## STRIDE Analysis
 
