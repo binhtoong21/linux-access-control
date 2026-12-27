@@ -57,8 +57,8 @@ Gom từ D-006, D-009, D-010, D-014, ADR-004, ADR-005, ADR-006, S7b, S10, S11.
 | 3 | Agent | Cài gói `.deb` `nfc-agent` bên dưới: venv `/opt/nfc-agent/venv`, lệnh `/usr/bin/nfc-agent`, unit `/lib/systemd/system/nfc-agent.service` với hardening ADR-006 (`CAP_CHOWN`); kiểm tra `pcscd`, `libccid` bật |
 | 3b | Đầu đọc | Gói cài cấu hình chặn driver kernel `pn533_usb`, `pn533`, `nfc` (`/etc/modprobe.d/blacklist-nfc-pn533.conf`); nếu không, kernel chiếm ACR122U và `pcscd` không thấy đầu đọc (S1) |
 | 4 | Neo tin cậy | Kỹ thuật viên đặt `/etc/nfc-agent/ca.pem` và địa chỉ server trong `/etc/nfc-agent/agent.conf` theo site; mẫu từ gói ở `/usr/share/doc/nfc-agent/agent.conf.example` (gói không chứa CA hay cấu hình site) |
-| 5 | Profile dùng chung | Tạo `student` (và profile khác nếu cần) thuộc nhóm `labstudent`, `passwd -l`, không sudo |
-| 6 | Chặn đường vòng | `sshd`: `DenyGroups labstudent`; tắt linger cho `labstudent`; ghi từng tài khoản dùng chung vào `/etc/cron.deny` và `/etc/at.deny` (D-037) |
+| 5 | Profile dùng chung | `sudo nfc-agent profile add student` (và profile khác nếu cần): tạo tài khoản, đưa vào nhóm `labstudent`, khóa mật khẩu, chặn SSH, `cron`, `at` và linger. Chạy lại được nhiều lần, chỉ bổ sung phần còn thiếu (D-045) |
+| 6 | Kiểm tra profile | `sudo nfc-agent profile check student`: mọi dòng phải là `ok`. Chạy lại sau khi cài thêm `openssh-server` hoặc `at` |
 | 7 | GNOME | **Không phải làm gì:** gói `nfc-agent` tự tắt khóa màn hình và chuyển người dùng cho mọi tài khoản trên máy, người dùng không bật lại được (D-044). Cấu hình `dconf` riêng của nơi triển khai được giữ nguyên |
 | 8 | Ổn định | Gỡ/tắt `snapd-desktop-integration` (S7b) |
 | 9 | Tài khoản dự phòng | Tài khoản quản trị cục bộ có mật khẩu cho kỹ thuật viên (BR-004, D-007.2) |

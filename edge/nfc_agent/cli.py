@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import signal
 import socket
 import subprocess
@@ -14,6 +15,7 @@ from pathlib import Path
 
 from .app.agent import CONTROL_SOCKET, AgentConfig, build
 from .app.bootstrap import CONFIG_FILE, EnrollmentStopped, apply_conf, ensure_identity, load_agent_conf
+from .app.profile_setup import ProfileSetup, SetupError
 from .infra import enroll
 from .infra.identity import IdentityMissing
 
@@ -44,6 +46,24 @@ def _control(request: dict, path: Path = CONTROL_SOCKET) -> dict:
     return json.loads(buf)
 
 
+def _profile(action: str, account: str) -> int:
+    if os.geteuid() != 0:
+        print("run this with sudo", file=sys.stderr)
+        return 1
+    try:
+        setup = ProfileSetup(account)
+        if action == "add":
+            for change in setup.add() or ["nothing to change"]:
+                print(change)
+        results = setup.check()
+    except SetupError as err:
+        print(f"nfc-agent: {err}", file=sys.stderr)
+        return 1
+    for ok, what in results:
+        print(f"{'ok     ' if ok else 'MISSING'}  {what}")
+    return 0 if all(ok for ok, _ in results) else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="nfc-agent")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -63,6 +83,9 @@ def main(argv: list[str] | None = None) -> int:
     home = sub.add_parser("home-template", help="settings a shared account gets back before every login (D-042)")
     home.add_argument("action", choices=["save", "remove"])
     home.add_argument("account")
+    profile = sub.add_parser("profile", help="prepare or check a shared account (D-045)")
+    profile.add_argument("action", choices=["add", "check"])
+    profile.add_argument("account")
     sub.add_parser("status")
     args = p.parse_args(argv)
 
@@ -101,6 +124,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "home-template":
         return subprocess.run([HOME_TOOL, args.action, args.account]).returncode
+    if args.cmd == "profile":
+        return _profile(args.action, args.account)
     if args.cmd == "simulate-swipe":
         reply = _control({"cmd": "simulate_swipe", "uid": args.uid})
     elif args.cmd == "apply-snapshot":
