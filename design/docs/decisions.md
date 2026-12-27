@@ -11,6 +11,7 @@ Quyết định không có trong bảng này còn nguyên hiệu lực. Phần k
 | D-002 | Giá trị hạn tin cậy: 24 giờ → 7 ngày | D-040 |
 | D-003 | Nhập danh sách bằng CSV đã có, không còn là phần mở rộng | D-033 |
 | D-006 | Dọn tiến trình ở mọi lần đăng xuất và trước mọi lần đăng nhập | D-037 |
+| D-006.6 | Gói `nfc-agent` tự tắt khóa màn hình và chuyển người dùng, không còn là bước tay | D-044 |
 | D-009.4 | Có thể trả cấu hình home về bản mẫu (tùy chọn, mặc định không bật) | D-042 |
 | D-010 | Mọi yêu cầu đăng ký đều do admin duyệt; cách xử lý trùng | D-014 |
 | D-012 | Mốc sàn và hạn tin cậy tính theo giờ của chính máy | D-018, D-029 |
@@ -164,6 +165,18 @@ Admin được tắt profile đang là mặc định, hoặc để máy không c
 
 Yêu cầu cho Dashboard (M4): profile mặc định là nút chọn một (không bỏ chọn được); tắt profile đang là mặc định phải qua hộp xác nhận nêu rõ hệ quả.
 **Nguồn:** [08-api/api.md](08-api/api.md) "Zone và Máy trạm", FR-007, D-009, D-019.
+
+### D-044: Gói `nfc-agent` tự tắt khóa màn hình và chuyển người dùng (sửa cách thực hiện D-006.6)
+
+**Vấn đề:** D-006.6 yêu cầu tắt khóa màn hình và chuyển người dùng, nhưng để thành một bước tay khi chuẩn bị master image. Quên bước đó thì cài đặt vẫn báo thành công, không có gì nhắc.
+
+1. Gói cài cơ sở dữ liệu `dconf` riêng (`/etc/dconf/db/nfc-agent.d`), cả ba giá trị đều khóa cưỡng bức, và thêm dòng `system-db:nfc-agent` vào cuối `/etc/dconf/profile/user`. Đứng cuối nên thắng khi cơ sở dữ liệu khác khóa cùng mục.
+2. Cấu hình `dconf` có sẵn của nơi triển khai được giữ nguyên. Gỡ gói chỉ bỏ phần của gói.
+3. Áp dụng cho mọi tài khoản trên máy, kể cả tài khoản kỹ thuật viên, như D-006.6 trước đây.
+
+**Bằng chứng (vm2, 2026-12-27, GNOME trên LightDM, máy đã xóa hết cấu hình tay, mỗi ca một lần):** gói `0.1.0-12`: khóa màn hình và chuyển người dùng đều bật, `student` đổi được. Gói `0.1.0-13`: cả hai tắt, `student` thử bật lại bị từ chối. Nơi triển khai khóa sẵn giá trị ngược lại: cấu hình của gói thắng, mục khác của họ còn nguyên, gỡ gói thì trở về như cũ.
+
+**Giới hạn:** trên vm2, yêu cầu khóa phiên không làm GNOME khóa màn hình ngay cả khi chưa có cấu hình này, vì GNOME Shell chạy với LightDM không có dịch vụ `ScreenShield`. Vì vậy chưa tái hiện được tình huống người dùng tự nhốt mình; cấu hình là lớp chặn cho máy có thành phần khóa khác và cho chức năng chuyển người dùng. Chương trình khóa không đọc các mục này (ví dụ `light-locker`) không bị chặn, không cài chúng trên máy trạm.
 
 ### D-043: Không thay phiên theo tín hiệu nhàn rỗi (giữ nguyên D-006.1, BR-008)
 

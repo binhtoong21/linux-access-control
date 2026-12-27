@@ -1,0 +1,32 @@
+#!/bin/sh
+set -eu
+
+case "${1:-}" in
+    add|remove) action=$1 ;;
+    *) echo "Usage: $0 add|remove <dconf profile>" >&2; exit 2 ;;
+esac
+file=${2:?Missing dconf profile}
+created="# created by package nfc-agent"
+if [ ! -f "$file" ]; then
+    [ "$action" = add ] || exit 0
+    mkdir -p "$(dirname -- "$file")"
+    printf '%s\nuser-db:user\n' "$created" > "$file"
+    chmod 0644 "$file"
+fi
+
+# Keep the temporary file on the same filesystem for an atomic replacement.
+tmp=$(mktemp "$(dirname -- "$file")/.nfc-dconf-config.XXXXXX")
+trap 'rm -f -- "$tmp"' 0
+trap 'exit 1' HUP INT TERM
+cp -p -- "$file" "$tmp"
+# The last database listed wins when several lock the same key.
+awk -v action="$action" '
+    /^[[:blank:]]*system-db:nfc-agent[[:blank:]]*$/ { next }
+    { print }
+    END { if (action == "add") print "system-db:nfc-agent" }
+' "$file" > "$tmp"
+if [ "$action" = remove ] && [ "$(cat "$tmp")" = "$(printf '%s\nuser-db:user' "$created")" ]; then
+    rm -f -- "$file"
+elif ! cmp -s -- "$file" "$tmp"; then
+    mv -f -- "$tmp" "$file"
+fi
