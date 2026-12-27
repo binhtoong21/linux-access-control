@@ -111,7 +111,48 @@ def test_greeter_selection_is_a_vendor_config():
     assert "$ROOT/etc/lightdm/" not in build_script
     conffiles = (PACKAGING / "debian" / "conffiles").read_text(encoding="utf-8")
     assert "lightdm" not in conffiles
-    assert conffiles.splitlines() == ["/etc/modprobe.d/blacklist-nfc-pn533.conf"]
+    assert conffiles.splitlines() == [
+        "/etc/modprobe.d/blacklist-nfc-pn533.conf",
+        "/etc/dconf/db/nfc-agent.d/00-no-screen-lock",
+        "/etc/dconf/db/nfc-agent.d/locks/00-no-screen-lock",
+    ]
+
+
+def edit_dconf(action: str, path: Path) -> None:
+    run_bash((PACKAGING / "debian" / "nfc-dconf-config").as_posix(), action, path.as_posix())
+
+
+def test_dconf_profile_is_created_and_removed_when_the_site_has_none(tmp_path: Path):
+    profile = tmp_path / "profile" / "user"
+    edit_dconf("remove", profile)
+    assert not profile.exists()
+    edit_dconf("add", profile)
+    edit_dconf("add", profile)
+    assert profile.read_text().splitlines()[1:] == ["user-db:user", "system-db:nfc-agent"]
+    edit_dconf("remove", profile)
+    assert not profile.exists()
+
+
+@pytest.mark.parametrize("site", ["user-db:user\nsystem-db:local\n", "user-db:user\nsystem-db:local"])
+def test_dconf_profile_of_the_site_is_kept(tmp_path: Path, site: str):
+    profile = tmp_path / "user"
+    profile.write_bytes(site.encode())
+    edit_dconf("add", profile)
+    edit_dconf("add", profile)
+    # Last, so our locks win over a site database that sets the same keys.
+    assert profile.read_bytes() == b"user-db:user\nsystem-db:local\nsystem-db:nfc-agent\n"
+    edit_dconf("remove", profile)
+    assert profile.read_bytes() == b"user-db:user\nsystem-db:local\n"
+
+
+def test_every_screen_lock_setting_is_mandatory():
+    keys, section = set(), ""
+    for line in (PACKAGING / "00-no-screen-lock").read_text(encoding="utf-8").splitlines():
+        if line.startswith("["):
+            section = line.strip("[]")
+        elif "=" in line:
+            keys.add(f"/{section}/{line.split('=')[0]}")
+    assert keys == set((PACKAGING / "00-no-screen-lock.locks").read_text(encoding="utf-8").split())
 
 
 def test_package_ships_every_greeter_file():
@@ -126,7 +167,7 @@ SHELL_FILES = [
     PACKAGING / "build-deb.sh",
     PACKAGING / "nfc-agent",
     PACKAGING / "nfc-home",
-    *(PACKAGING / "debian" / name for name in ("postinst", "prerm", "postrm", "nfc-pam-config")),
+    *(PACKAGING / "debian" / name for name in ("postinst", "prerm", "postrm", "nfc-pam-config", "nfc-dconf-config")),
     EDGE / "greeter" / "lab-greeter-wrapper.sh",
 ]
 

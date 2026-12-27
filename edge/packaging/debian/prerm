@@ -4,6 +4,7 @@ set -eu
 if [ "$1" = remove ]; then
     # Remove the PAM reference before dpkg removes the module and helper.
     /usr/lib/nfc-agent/nfc-pam-config remove /etc/pam.d/lightdm
+    /usr/lib/nfc-agent/nfc-dconf-config remove /etc/dconf/profile/user
     if [ -d /run/systemd/system ]; then
         systemctl stop nfc-agent.service
         systemctl disable nfc-agent.service

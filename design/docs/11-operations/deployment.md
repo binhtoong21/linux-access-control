@@ -59,7 +59,7 @@ Gom từ D-006, D-009, D-010, D-014, ADR-004, ADR-005, ADR-006, S7b, S10, S11.
 | 4 | Neo tin cậy | Kỹ thuật viên đặt `/etc/nfc-agent/ca.pem` và địa chỉ server trong `/etc/nfc-agent/agent.conf` theo site; mẫu từ gói ở `/usr/share/doc/nfc-agent/agent.conf.example` (gói không chứa CA hay cấu hình site) |
 | 5 | Profile dùng chung | Tạo `student` (và profile khác nếu cần) thuộc nhóm `labstudent`, `passwd -l`, không sudo |
 | 6 | Chặn đường vòng | `sshd`: `DenyGroups labstudent`; tắt linger cho `labstudent`; ghi từng tài khoản dùng chung vào `/etc/cron.deny` và `/etc/at.deny` (D-037) |
-| 7 | GNOME | dconf khóa cưỡng bức: `lock-enabled=false`, `disable-lock-screen=true`, `disable-user-switching=true`; `dconf update` |
+| 7 | GNOME | **Không phải làm gì:** gói `nfc-agent` tự tắt khóa màn hình và chuyển người dùng cho mọi tài khoản trên máy, người dùng không bật lại được (D-044). Cấu hình `dconf` riêng của nơi triển khai được giữ nguyên |
 | 8 | Ổn định | Gỡ/tắt `snapd-desktop-integration` (S7b) |
 | 9 | Tài khoản dự phòng | Tài khoản quản trị cục bộ có mật khẩu cho kỹ thuật viên (BR-004, D-007.2) |
 | 10 | Đồng hồ | NTP bật, `Asia/Ho_Chi_Minh` |
@@ -112,7 +112,7 @@ bash edge/packaging/build-deb.sh
 sudo apt install ./edge/dist/nfc-agent_0.1.0-1_amd64.deb
 ```
 
-Phiên bản lấy từ `edge/pyproject.toml`, revision mặc định `1`; giữ bản `.deb` cũ để rollback. Gói chứa wheel Agent và runtime đã ghim, không tải pip khi cài (cần có sẵn các phụ thuộc Ubuntu để cài hoàn toàn offline). `postinst` dựng lại venv dùng system packages, tạo `/etc/nfc-agent`, chuẩn hóa dòng PAM và bật/khởi động Agent (upgrade dùng `try-restart`). Không restart LightDM; reboot để kích hoạt greeter và blacklist đầu đọc. Gỡ gói xóa dòng PAM trước khi gỡ module; cả `remove` và `purge` đều giữ `/var/lib/nfc-agent` và `/etc/nfc-agent` (D-033.7); làm sạch image chỉ theo mục 12.
+Phiên bản lấy từ `edge/pyproject.toml`, revision mặc định `1`; giữ bản `.deb` cũ để rollback. Gói chứa wheel Agent và runtime đã ghim, không tải pip khi cài (cần có sẵn các phụ thuộc Ubuntu để cài hoàn toàn offline). `postinst` dựng lại venv dùng system packages, tạo `/etc/nfc-agent`, chuẩn hóa dòng PAM, tắt khóa màn hình (D-044) và bật/khởi động Agent (upgrade dùng `try-restart`). Không restart LightDM; reboot để kích hoạt greeter và blacklist đầu đọc. Gỡ gói xóa dòng PAM trước khi gỡ module; cả `remove` và `purge` đều giữ `/var/lib/nfc-agent` và `/etc/nfc-agent` (D-033.7); làm sạch image chỉ theo mục 12.
 
 ### Triển khai Server
 

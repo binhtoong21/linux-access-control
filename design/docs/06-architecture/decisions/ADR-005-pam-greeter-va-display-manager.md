@@ -107,7 +107,7 @@ flowchart TD
    ```
 2. **Vô hiệu hóa Lock Screen và User Switching trong Master Image (A3, P1-3):**
    - Do tài khoản dùng chung (`student`) bị khóa mật khẩu (`passwd -l`), màn hình khóa GNOME không hỗ trợ mở khóa qua thẻ sẽ làm kẹt sinh viên.
-   - Bắt buộc khóa chết các tính năng này qua cấu hình hệ thống dconf theo quy chuẩn [ADR-004](ADR-004-mo-hinh-profile-os-dung-chung.md):
+   - Bắt buộc khóa chết các tính năng này qua cấu hình hệ thống dconf theo quy chuẩn [ADR-004](ADR-004-mo-hinh-profile-os-dung-chung.md) (từ D-044 gói `nfc-agent` tự làm, không cần các bước tay sau):
      * Cấu hình tệp `/etc/dconf/profile/user` (user-db:user, system-db:local).
      * Cấu hình `/etc/dconf/db/local.d/00-lockscreen` (`lock-enabled=false`, `disable-lock-screen=true`, `disable-user-switching=true`).
      * Khóa bắt buộc trong `/etc/dconf/db/local.d/locks/00-lockscreen` và thực thi `sudo dconf update`.

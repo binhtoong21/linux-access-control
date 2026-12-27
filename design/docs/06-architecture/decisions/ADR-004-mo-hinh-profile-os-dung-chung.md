@@ -70,6 +70,7 @@ Chúng tôi quyết định áp dụng **Mô hình Profile OS Dùng Chung (Share
    - **Tuyệt đối KHÔNG tự động xóa bài làm trong `/home`** của profile dùng chung sau phiên. Cấu hình (mục ẩn, `snap/`, `bin/`) được trả về bản mẫu trước mỗi lần đăng nhập nếu máy có bản mẫu (D-042). Sinh viên lưu bài tập trên máy; việc dọn dẹp file do giảng viên hoặc kỹ thuật viên thực hiện định kỳ.
 4. **Vô hiệu hóa Lock Screen và User Switching cho Profile dùng chung (A3, P1-3):**
    - Do tài khoản dùng chung đã bị khóa mật khẩu (`passwd -l`) và GNOME lock screen trên LightDM không hỗ trợ quẹt thẻ mở khóa, sinh viên có thể tự khóa mình cho đến hết ca học nếu màn hình bị khóa.
+   - *(Từ D-044, gói `nfc-agent` tự đặt cấu hình này trong cơ sở dữ liệu `dconf` riêng `nfc-agent`; các bước tay dưới đây là cách làm ban đầu, không còn cần.)*
    - Master Image bắt buộc cấu hình dconf khóa cưỡng bức từ cấp hệ thống (System-wide Mandatory Locks), ngăn chặn triệt để việc sinh viên dùng terminal gõ `gsettings` để tự bật lại:
      * Tệp profile `/etc/dconf/profile/user`:
        ```ini

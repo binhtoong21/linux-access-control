@@ -25,13 +25,17 @@ if [ "$1" = configure ]; then
     chmod 0755 /etc/nfc-agent
     chown root:root /etc/nfc-agent
     /usr/lib/nfc-agent/nfc-pam-config add /etc/pam.d/lightdm
+    # Only our own database, so a broken site keyfile elsewhere cannot fail this install.
+    dconf compile /etc/dconf/db/nfc-agent /etc/dconf/db/nfc-agent.d
+    chmod 0644 /etc/dconf/db/nfc-agent
+    /usr/lib/nfc-agent/nfc-dconf-config add /etc/dconf/profile/user
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload
-        systemctl enable nfc-agent.service
-        if [ -n "${2:-}" ]; then
+        # Removal disables the unit, so reinstalling over leftover conffiles starts it again.
+        if systemctl is-enabled --quiet nfc-agent.service; then
             systemctl try-restart nfc-agent.service
         else
-            systemctl start nfc-agent.service
+            systemctl enable --now nfc-agent.service
         fi
     fi
     echo "nfc-agent: reboot to activate the Lab Greeter; LightDM was not restarted."

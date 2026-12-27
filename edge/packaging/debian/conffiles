@@ -1,1 +1,3 @@
 /etc/modprobe.d/blacklist-nfc-pn533.conf
+/etc/dconf/db/nfc-agent.d/00-no-screen-lock
+/etc/dconf/db/nfc-agent.d/locks/00-no-screen-lock
