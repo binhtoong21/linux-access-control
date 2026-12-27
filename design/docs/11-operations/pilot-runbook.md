@@ -86,6 +86,16 @@ Máy không còn dữ liệu tin cậy (`denied(data_stale)`): đã quá lease v
 3. Người không còn dùng: chuyển user `inactive` (thẻ giữ lịch sử). Thẻ thu hồi để tái sử dụng: Gỡ (`unbound`).
 4. Kiểm tra trang Sự cố đã sạch; xuất hoặc lưu lại nhật ký cần cho báo cáo.
 
+## Máy đã tắt lâu, sau kỳ nghỉ dài
+
+Không cần bật máy chỉ để gửi lịch: broker giữ bản mới nhất của từng máy, máy bật lên và kết nối được là tự nhận. Mỗi máy giữ mọi lịch đang bật của nó, gồm cả lịch chưa tới ngày.
+
+Máy tắt **quá 7 ngày** đã hết hạn tin cậy nên từ chối mọi thẻ cho tới khi liên lạc được với Server. Vì vậy, trước buổi đầu tiên một ngày:
+
+1. Bật máy chủ trước, xem Dashboard → Hệ thống: cơ sở dữ liệu và broker đều Hoạt động.
+2. Bật các máy trạm. Trang Máy trạm: mọi máy `online`, "Đã đồng bộ". Máy nào không lên thì xem mục "Greeter báo Máy chưa thể nhận thẻ".
+3. Quẹt thử một thẻ trên vài máy. Máy trả lời là được, kể cả khi từ chối vì ngoài giờ.
+
 ## Máy trạm
 
 | Tình huống | Làm gì |
