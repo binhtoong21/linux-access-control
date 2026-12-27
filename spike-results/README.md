@@ -25,6 +25,7 @@
 | S10 | Smoke-test wrapper greeter trong vòng boot LightDM | 1 giờ | Cao (BR-004, xác nhận ADR-005) | ✅ Đạt (sau khi sửa lỗi tự khóa) |
 | S11 | Agent chạy dưới systemd hardening của ADR-006 | 0,5 giờ | Trung bình (xác nhận ADR-006) | ✅ Đạt (thêm `CAP_CHOWN`) |
 | S12 | Đo hiệu năng, chạy lại ca lỗi, nhân bản máy, so với SSSD | 1 ngày | Trung bình (NFR-P01, NFR-P02) | ✅ Đạt (một ca vượt 1 giây có chủ đích) |
+| S13 | Phần máy chủ với 400 máy | 0,5 ngày | Thấp (quy mô tòa nhà) | ✅ Đạt với thay đổi một phòng |
 
 Nên đặt mua hoặc mượn đầu đọc ngay hôm nay vì có thời gian chờ, S1 chạy song song với S0. Trình tự S2 → S3 → S4 vì chúng phụ thuộc nhau. S5 có thể làm xen.
 

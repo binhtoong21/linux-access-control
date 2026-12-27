@@ -11,6 +11,9 @@ export const SNAPSHOTS_KEPT = 5;
 /** "Bảng Tham Số": a schedule leaves the snapshot this long after its last day; until then a swipe says out_of_schedule. */
 export const ENDED_SCHEDULE_KEPT_DAYS = 30;
 
+/** Workstations built at the same time by a full reconcile; each takes one of the 10 pooled connections. */
+const PARALLEL_BUILDS = 4;
+
 export interface ReconcileResult {
   workstation_id: string;
   mqtt_identity: string;
@@ -51,12 +54,27 @@ interface CardRow {
   encryption_key_id: string;
 }
 
+type SubjectData = Pick<SnapshotData, 'users' | 'cards' | 'schedules'>;
+
+/**
+ * D-046: one full reconcile reads the people, cards and schedules of a zone once instead of once per workstation.
+ * Only valid for that pass: the data is read after its events were claimed, so it contains every claimed change.
+ */
+interface Pass {
+  zones: Map<string | null, Promise<SubjectData>>;
+  /** These also have schedules of their own, so they are read separately. */
+  withOwnSchedules: Set<string>;
+  /** Built by a Hello while the pass runs, maybe from newer data than `zones` holds: read again, never go back. */
+  builtMeanwhile: Set<string>;
+}
+
 // uuid lists travel as one comma-separated text parameter; '' gives an empty array.
 const uuids = (ids: string[]) => sql`string_to_array(${ids.join(',')}, ',')::uuid[]`;
 
 @Injectable()
 export class SnapshotService {
   private readonly logger = new Logger('Snapshot');
+  private pass: Pass | null = null;
 
   constructor(
     @Inject(KYSELY) private readonly db: Db,
@@ -66,8 +84,12 @@ export class SnapshotService {
 
   /** Reconcile(workstation) of schedule-sync.md: level-triggered, so calling it more often than needed is harmless. */
   async reconcile(workstationId: string): Promise<number | null> {
+    return this.buildOrRecord(workstationId, null);
+  }
+
+  private async buildOrRecord(workstationId: string, pass: Pass | null): Promise<number | null> {
     try {
-      return await this.build(workstationId);
+      return await this.build(workstationId, pass);
     } catch (err) {
       await this.recordFailure(workstationId, err instanceof Error ? err.message : String(err));
       throw err;
@@ -86,7 +108,7 @@ export class SnapshotService {
     }
   }
 
-  private async build(workstationId: string): Promise<number | null> {
+  private async build(workstationId: string, pass: Pass | null): Promise<number | null> {
     return this.db.transaction().execute(async (trx) => {
       // The row lock makes builds of one workstation sequential: versions follow the order the content was read in.
       const workstation = (
@@ -97,7 +119,9 @@ export class SnapshotService {
       if (!workstation || workstation.status !== 'enrolled') return null;
 
       const km = deriveKm(this.masterKey, workstation.mqtt_identity, workstation.key_version);
-      const content = canonicalContent(await this.load(trx, workstation), km);
+      const content = canonicalContent(await this.load(trx, workstation, pass), km);
+      // After reading and still under the row lock: a pass that read the zone earlier sees it when it gets the lock.
+      if (!pass) this.pass?.builtMeanwhile.add(workstationId);
       const hash = contentHash(content);
       await sql`UPDATE sync_states SET build_error = NULL WHERE workstation_id = ${workstationId}::uuid AND build_error IS NOT NULL`.execute(trx);
 
@@ -136,22 +160,37 @@ export class SnapshotService {
     });
   }
 
-  /** Every enrolled workstation in turn (MVP: no narrowing by event). One failing workstation does not stop the others. */
+  /** Every enrolled workstation, whatever the event was (D-023). One failing workstation does not stop the others. */
   async reconcileAll(): Promise<ReconcileResult[]> {
     const workstations = (
       await sql<{ id: string; mqtt_identity: string }>`
         SELECT id, mqtt_identity FROM workstations WHERE status = 'enrolled' ORDER BY mqtt_identity
       `.execute(this.db)
     ).rows;
+    const own = (
+      await sql<{ id: string }>`
+        SELECT DISTINCT target_workstation_id AS id FROM schedules WHERE target_workstation_id IS NOT NULL AND status = 'enabled'
+      `.execute(this.db)
+    ).rows;
+    const pass: Pass = { zones: new Map(), withOwnSchedules: new Set(own.map((row) => row.id)), builtMeanwhile: new Set() };
+    this.pass = pass;
     const results: ReconcileResult[] = [];
-    for (const w of workstations) {
-      try {
-        results.push({ workstation_id: w.id, mqtt_identity: w.mqtt_identity, version: await this.reconcile(w.id) });
-      } catch (err) {
-        const error = err instanceof Error ? err.message : String(err);
-        this.logger.error(`snapshot of ${w.mqtt_identity} failed: ${error}`);
-        results.push({ workstation_id: w.id, mqtt_identity: w.mqtt_identity, version: null, error });
+    const queue = workstations.entries();
+    const work = async (): Promise<void> => {
+      for (const [i, w] of queue) {
+        try {
+          results[i] = { workstation_id: w.id, mqtt_identity: w.mqtt_identity, version: await this.buildOrRecord(w.id, pass) };
+        } catch (err) {
+          const error = err instanceof Error ? err.message : String(err);
+          this.logger.error(`snapshot of ${w.mqtt_identity} failed: ${error}`);
+          results[i] = { workstation_id: w.id, mqtt_identity: w.mqtt_identity, version: null, error };
+        }
       }
+    };
+    try {
+      await Promise.all(Array.from({ length: PARALLEL_BUILDS }, work));
+    } finally {
+      if (this.pass === pass) this.pass = null;
     }
     return results;
   }
@@ -165,7 +204,27 @@ export class SnapshotService {
   }
 
   /** INV-012: only what this workstation needs to decide a swipe. */
-  private async load(db: Db, w: WorkstationRow): Promise<SnapshotData> {
+  private async load(db: Db, w: WorkstationRow, pass: Pass | null): Promise<SnapshotData> {
+    const profiles = (
+      await sql<{ os_username: string; status: 'enabled' | 'disabled'; is_default: boolean }>`
+        SELECT os_username, status, is_default FROM workstation_profiles WHERE workstation_id = ${w.id}::uuid
+      `.execute(db)
+    ).rows;
+    return { mqttIdentity: w.mqtt_identity, keyVersion: w.key_version, profiles, ...(await this.subjects(db, w, pass)) };
+  }
+
+  /** From the pass when the workstation has nothing of its own, otherwise from the database. */
+  private subjects(db: Db, w: WorkstationRow, pass: Pass | null): Promise<SubjectData> {
+    if (!pass || pass.withOwnSchedules.has(w.id) || pass.builtMeanwhile.has(w.id)) return this.loadSubjects(db, w);
+    let shared = pass.zones.get(w.zone_id);
+    if (!shared) {
+      shared = this.loadSubjects(db, w);
+      pass.zones.set(w.zone_id, shared);
+    }
+    return shared;
+  }
+
+  private async loadSubjects(db: Db, w: WorkstationRow): Promise<SubjectData> {
     const schedules = (
       await sql<ScheduleRow>`
         SELECT id, subject_type, subject_user_id, subject_group_id,
@@ -200,15 +259,7 @@ export class SnapshotService {
       `.execute(db)
     ).rows;
 
-    const profiles = (
-      await sql<{ os_username: string; status: 'enabled' | 'disabled'; is_default: boolean }>`
-        SELECT os_username, status, is_default FROM workstation_profiles WHERE workstation_id = ${w.id}::uuid
-      `.execute(db)
-    ).rows;
-
     return {
-      mqttIdentity: w.mqtt_identity,
-      keyVersion: w.key_version,
       users,
       cards: cards.map((c) => ({
         id: c.id,
@@ -227,7 +278,6 @@ export class SnapshotService {
         end_minute: s.end_minute,
         target_os_username: s.target_os_username,
       })),
-      profiles,
     };
   }
 }

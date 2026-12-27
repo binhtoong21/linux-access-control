@@ -167,6 +167,18 @@ Admin được tắt profile đang là mặc định, hoặc để máy không c
 Yêu cầu cho Dashboard (M4): profile mặc định là nút chọn một (không bỏ chọn được); tắt profile đang là mặc định phải qua hộp xác nhận nêu rõ hệ quả.
 **Nguồn:** [08-api/api.md](08-api/api.md) "Zone và Máy trạm", FR-007, D-009, D-019.
 
+### D-046: Dựng lại dữ liệu theo phòng, đủ nhanh cho quy mô một tòa nhà (bổ sung D-023.4)
+
+**Vấn đề:** mỗi lần có thay đổi, server đọc và giải mã lại danh sách người, thẻ, lịch cho từng máy, lần lượt. Với 40 máy vẫn kịp; với 400 máy, sửa lịch một phòng mất 18 giây.
+
+1. Trong một lượt reconcile toàn bộ, người, thẻ và lịch của mỗi zone chỉ đọc **một lần** rồi dùng cho mọi máy trong zone. Máy có lịch riêng vẫn đọc riêng. Mỗi lượt dựng 4 máy cùng lúc.
+2. **Vẫn reconcile mọi máy như D-023.4**, không thu hẹp theo sự kiện, nên không phải suy ra máy nào bị ảnh hưởng và tránh bỏ sót.
+3. **Không ghi đè dữ liệu cũ lên mới:** máy vừa được dựng do Hello trong lúc lượt đang chạy thì lượt đọc lại từ CSDL, không dùng bản đọc chung.
+
+**Bằng chứng ([S13](../../spike-results/s13-building-scale.md), 400 máy là dòng trong CSDL):** sửa lịch một phòng, tới khi máy cuối có bản mới: trung vị 18,4 giây còn 5,3 giây.
+
+**Giới hạn:** thay đổi chạm cả 400 máy vẫn mất khoảng 21 giây. Chấp nhận vì hiếm; quẹt thẻ không bị ảnh hưởng. Quy mô thử đầy đủ vẫn là 40 máy.
+
 ### D-045: Một lệnh chuẩn bị và kiểm tra tài khoản dùng chung (sửa cách thực hiện D-009.1, D-037.3)
 
 **Vấn đề:** tạo tài khoản dùng chung và chặn đường vòng (SSH, `cron`, `at`, linger) là các bước tay. Thiếu phần chặn thì quẹt thẻ vẫn chạy bình thường nên không ai biết. Máy thử vm2 đã thiếu đúng phần này: một khóa SSH để lại trong home dùng chung cho phép vào tài khoản mà không cần thẻ và không cần lịch.

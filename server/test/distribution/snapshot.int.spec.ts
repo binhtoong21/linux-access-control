@@ -14,7 +14,7 @@ interface Wire {
   workstation_id: string;
   version: number;
   key_version: number;
-  users: { id: string; status: string; group_ids: string[] }[];
+  users: { id: string; external_id: string; status: string; group_ids: string[] }[];
   cards: { match_key: string; card_id: string; user_id: string; status: string }[];
   schedules: { id: string; subject_type: string; subject_id: string; days_mask: number; target_os_username: string | null }[];
   profiles: { os_username: string; status: string; is_default: boolean }[];
@@ -245,16 +245,74 @@ interface Wire {
     expect(await versions(ws3)).toEqual([]);
   });
 
+  describe('one read per zone in a full reconcile (D-046)', () => {
+    type Loader = { loadSubjects: (...args: unknown[]) => Promise<unknown> };
+    let room: string[];
+
+    beforeAll(async () => {
+      const labC = await create('/zones', { name: 'Lab C', location: 'B1-203' });
+      room = [];
+      for (let i = 1; i <= 6; i++) room.push(await workstation(`lab-c-0${i}`, `02:00:00:00:01:0${i}`, labC, 'enrolled', ['student']));
+      const time = { valid_from: '2026-09-01', days_of_week: ['MONDAY'], start_time: '07:30', end_time: '11:30' };
+      await create('/schedules', { name: 'Lab C', subject: { type: 'user', id: u3 }, target: { type: 'zone', id: labC }, ...time });
+      await create('/schedules', { name: 'Lab C, one machine', subject: { type: 'user', id: u1 }, target: { type: 'workstation', id: room[1] }, ...time });
+    });
+    afterAll(async () => {
+      await api.pool.query("UPDATE workstations SET status = 'disabled' WHERE id = ANY($1)", [room]);
+    });
+
+    it('gives every workstation the same content as building it alone', async () => {
+      const load = jest.spyOn(service as unknown as Loader, 'loadSubjects');
+      const issued = (await run()).filter(([name]) => name.startsWith('lab-c-'));
+      expect(issued.map(([, version]) => version)).toEqual([1, 1, 1, 1, 1, 1]);
+      expect(load).toHaveBeenCalledTimes(4); // lab-a-01 and lab-c-02 have schedules of their own, plus one read each for Lab B and Lab C
+      load.mockRestore();
+      for (const id of room) expect(await service.reconcile(id)).toBeNull();
+      const people = await Promise.all(room.map(async (id) => (await newest(id)).wire.users.map((u) => u.external_id).sort()));
+      expect(people).toEqual([['SV003'], ['SV001', 'SV003'], ['SV003'], ['SV003'], ['SV003'], ['SV003']]);
+    });
+
+    it('does not put older data back on a workstation that was built while the pass was running', async () => {
+      const loader = service as unknown as Loader;
+      const original = loader.loadSubjects.bind(service);
+      const last = room[5];
+      let raced = false;
+      const load = jest.spyOn(loader, 'loadSubjects').mockImplementation(async (...args) => {
+        const data = await original(...args);
+        if (!raced && room.includes((args[1] as { id: string }).id) && (args[1] as { id: string }).id !== room[1]) {
+          raced = true; // the pass has read Lab C; now the card is disabled and the last machine says Hello
+          await ok('POST', `/cards/${c3}/disable`);
+          expect(await service.reconcile(last)).toBe(2);
+        }
+        return data;
+      });
+      await run();
+      load.mockRestore();
+      expect(raced).toBe(true);
+      expect(await versions(last)).toEqual([1, 2]);
+      expect((await newest(last)).wire.cards.map((c) => c.status)).toEqual(['disabled']);
+      // The others follow with the event that is still pending.
+      await run();
+      expect(await versions(last)).toEqual([1, 2]);
+      for (const id of room) {
+        const { wire } = await newest(id);
+        expect(wire.cards.find((c) => c.card_id === c3)?.status).toBe('disabled');
+      }
+      await ok('POST', `/cards/${c3}/enable`);
+    });
+  });
+
   it('reports a workstation whose snapshot cannot be built and still handles the others', async () => {
     // c2 belongs to u2, who is only scheduled on lab-a-01; a wrong auth tag makes its UID undecryptable.
     await api.pool.query("UPDATE cards SET uid_auth_tag = decode(repeat('00', 16), 'hex') WHERE id = $1", [c2]);
     // A real change for lab-b-01, which does not carry c2, so that it has something to issue.
     await api.pool.query("INSERT INTO workstation_profiles (workstation_id, os_username, display_name, is_default) VALUES ($1, 'student', 'Sinh viên', true)", [ws2]);
     const before = await versions(ws1);
+    const next = Math.max(...(await versions(ws2))) + 1;
     const results = await service.reconcileAll();
     expect(results.map((r) => [r.mqtt_identity, r.version, typeof r.error])).toEqual([
       ['lab-a-01', null, 'string'],
-      ['lab-b-01', 22, 'undefined'],
+      ['lab-b-01', next, 'undefined'],
     ]);
     expect(await versions(ws1)).toEqual(before);
   });

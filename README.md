@@ -120,7 +120,7 @@ deploy/
   dev/            PostgreSQL + Mosquitto bằng Docker, sinh CA dev
   prod/           Bundle, cài đặt, PKI, rollback, sao lưu
 design/           Tài liệu phân tích và thiết kế 01–11, ADR, nhật ký quyết định
-spike-results/    Kế hoạch và kết quả thực nghiệm S0–S12
+spike-results/    Kế hoạch và kết quả thực nghiệm S0–S13
 ```
 
 ## Bắt đầu nhanh (môi trường dev)
