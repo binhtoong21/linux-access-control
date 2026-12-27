@@ -15,6 +15,7 @@ node -e "const fs=require('fs');if(!fs.existsSync('server/node_modules'))fs.syml
 mkdir -p pki mosq out; cp "$REPO/deploy/dev/gen-dev-certs.sh" pki/; # Python 3.13 (this host) refuses a CA without keyUsage; the workstation (Python 3.10) does not check
 sed -i 's/-days 3650 -subj/-days 3650 -addext keyUsage=critical,keyCertSign,cRLSign -subj/' pki/gen-dev-certs.sh; bash pki/gen-dev-certs.sh
 cp "$REPO/deploy/dev/mosquitto/"*.conf mosq/
+printf "\nuser ws-dev-01\ntopic read lab/workstation/+/snapshot\n" >> mosq/acl.conf  # the observer of scale.js
 docker exec dev-postgres-1 psql -U nfclab -d postgres -c 'CREATE DATABASE load_test'
 export KEYS_DIR="$HERE/keys" DATABASE_URL=postgres://nfclab:nfclab-dev@127.0.0.1:15432/load_test
 mkdir -p keys; node server/dist/shared/crypto/keys-cli.js

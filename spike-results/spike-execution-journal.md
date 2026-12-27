@@ -1059,3 +1059,12 @@ Trạng thái service ngầm:
   - vm2 ngừng chạy một lần trong 50 lượt, làm một lượt mất 91,6 giây. Giữ lượt đó trong bảng và ghi rõ.
 - **Kết quả:** xem [s12-measurements.md](s12-measurements.md).
 - **Hệ quả:** NFR-P01 và NFR-P02 có con số; checklist Master Image thêm mục 13 (dán nhãn theo tên trên màn hình, sinh lại khóa SSH).
+
+---
+
+### 8.28. Thực nghiệm S13: Phần Máy Chủ Với 400 Máy (2026-12-27)
+- **Bối cảnh:** S12 dừng ở 40 máy giả lập, chưa có số cho quy mô một tòa nhà.
+- **Cách làm:** `tools/load-test/scale.js`, máy trạm là dòng trong CSDL, một client MQTT nhận thay cho tất cả.
+- **Sự cố khi chạy:** lượt đo đầu dừng vì script sửa lịch về đúng giá trị đang có nên không có bản mới nào. Sửa script để mỗi lượt luôn đổi thật.
+- **Kết quả:** xem [s13-building-scale.md](s13-building-scale.md).
+- **Hệ quả:** D-046, dữ liệu mỗi zone chỉ đọc một lần cho mỗi lượt dựng.
