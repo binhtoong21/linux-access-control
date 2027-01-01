@@ -18,10 +18,22 @@
 Theo [Quy Trình Triển Khai Phòng Máy](deployment.md#quy-trình-triển-khai-phòng-máy-đầu-học-kỳ), thêm:
 
 1. **Nhập danh sách**: trang Nhập (CSV `external_id, full_name, email, groups, card_uid`). Luôn bấm **Kiểm tra** trước, đọc từng dòng lỗi/cảnh báo, rồi mới **Áp dụng** (tất cả hoặc không). Một lớp = một nhóm; tên nhóm nên có mã kỳ (ví dụ `CTDL-N1 2026-1`) để cuối kỳ dọn đúng nhóm.
-2. **Tạo lịch** cho từng nhóm theo zone (`valid_from`/`valid_to` = đầu/cuối kỳ). Dùng **Kiểm tra** của trang Lịch: không được còn cảnh báo `missing_profile`; `ambiguous_profile` phải hiểu rõ mới lưu.
-3. **Người hướng dẫn** là user thường trong một nhóm riêng (ví dụ `Giảng viên 2026-1`) với lịch riêng phủ các buổi họ dạy. Không dùng tài khoản kỹ thuật viên để dạy.
-4. **Thẻ dự phòng**: đăng ký sẵn vài thẻ không gắn ai (gắn rồi gỡ, trạng thái `unbound`), đánh số, cất ở phòng kỹ thuật (dùng cho mục "Quên thẻ").
-5. **Kiểm tra cuối**: trên vài máy, quẹt một thẻ trong giờ (`granted`) và một thẻ ngoài giờ (`denied(out_of_schedule)`); trang Máy trạm mọi máy `online`, `in_sync`, `Fresh`.
+2. **Gắn thẻ** cho những người chưa có UID trong CSV, xem [Chuẩn bị thẻ trước khi phát](#chuẩn-bị-thẻ-trước-khi-phát).
+3. **Tạo lịch** cho từng nhóm theo zone (`valid_from`/`valid_to` = đầu/cuối kỳ). Dùng **Kiểm tra** của trang Lịch: không được còn cảnh báo `missing_profile`; `ambiguous_profile` phải hiểu rõ mới lưu.
+4. **Người hướng dẫn** là user thường trong một nhóm riêng (ví dụ `Giảng viên 2026-1`) với lịch riêng phủ các buổi họ dạy. Không dùng tài khoản kỹ thuật viên để dạy.
+5. **Thẻ dự phòng**: đăng ký sẵn vài thẻ không gắn ai (gắn rồi gỡ, trạng thái `unbound`), đánh số, cất ở phòng kỹ thuật (dùng cho mục "Quên thẻ").
+6. **Kiểm tra cuối**: trên vài máy, quẹt một thẻ trong giờ (`granted`) và một thẻ ngoài giờ (`denied(out_of_schedule)`); trang Máy trạm mọi máy `online`, `in_sync`, `Fresh`.
+
+### Chuẩn bị thẻ trước khi phát
+
+Dùng khi có danh sách người dùng nhưng chưa biết UID của thẻ: Admin quẹt từng thẻ, gắn cho từng người, xong cả nhóm mới phát. Không cần đọc hay ghi dữ liệu gì trong thẻ.
+
+1. Chọn một máy trạm `online`, `in_sync`, đang ở màn hình đăng nhập. Mở Dashboard ngay cạnh đó (laptop cũng được): Thẻ → **Gắn thẻ cho cả nhóm** → chọn nhóm và máy.
+2. Quẹt một thẻ. Máy báo "Thẻ không dùng được trên máy này" là đúng, vì thẻ chưa có chủ. Dashboard hiện "Chờ gắn" sau vài giây.
+3. Bấm tên người nhận. Thẻ in sẵn tên thì lọc theo tên hoặc mã; thẻ trắng thì ghi tên lên thẻ ngay. Bấm nhầm thì **Hoàn tác**.
+4. Làm xong một thẻ mới quẹt thẻ kế tiếp: quẹt liền nhiều thẻ thì chỉ phân biệt được bằng giờ quẹt, dễ gắn nhầm. Trang báo "Cả nhóm đã có thẻ" là xong.
+
+Quẹt mà Dashboard không hiện gì: thẻ đã có chủ, hoặc máy không `online`, `in_sync`.
 
 ## Hằng ngày (kỹ thuật viên, ~5 phút đầu buổi)
 
